@@ -1,0 +1,2620 @@
+{
+ "version": 1,
+ "skill": "pcb-design-rules",
+ "units": {
+  "mil": "1/1000 inch",
+  "oz": "1oz=1.44mil",
+  "ps_per_inch_outer": 140,
+  "ps_per_inch_inner": 180
+ },
+ "automation_levels": {
+  "A": "API/源文件可读写",
+  "B": "仅GUI规则管理器",
+  "C": "脚本几何核查",
+  "D": "人工审图"
+ },
+ "count": 118,
+ "rules": [
+  {
+   "id": "A-001",
+   "hs": [
+    "HS-1-002"
+   ],
+   "topic": "highspeed_screening",
+   "title": "膝点频率由上升沿决定",
+   "statement": "Fknee = 0.5 / Tr(10%-90%)，判高速取上升沿而不是时钟频率；Tr≈7%×Tclock 只是方案阶段惯例。",
+   "params": {
+    "tr_percent_low": 10,
+    "tr_percent_high": 90,
+    "fknee_coeff": 0.5,
+    "clock_tr_ratio": 0.07
+   },
+   "applies_when": "已知驱动器件 Tr 或仅有 Tclock 可估",
+   "not_applies_when": "≥1GHz 或慢沿 TTL/CMOS；手册只给 typ 时",
+   "verify": {
+    "method": "manual",
+    "level": "D"
+   },
+   "conflicts": "≥1GHz 时 7×Fclock 彻底失真，一律按传输线处理；慢沿 20%×T 与 7% 结果差 2.9 倍"
+  },
+  {
+   "id": "A-002",
+   "hs": [
+    "HS-8-031",
+    "HS-1-003"
+   ],
+   "topic": "highspeed_screening",
+   "title": "临界长度 λknee/6 判传输线",
+   "statement": "λknee(in)=12/Fknee(GHz)，Lcrit=λknee/6≈4×Tr(ns)≈100mm/ns×Tr；走线长度 L≥Lcrit 才按传输线做阻抗控制+端接+回流分析。",
+   "params": {
+    "lambda_in_per_ghz": 12,
+    "crit_fraction_of_lambda": 0.1667,
+    "crit_in_per_tr_ns": 4,
+    "crit_mm_per_tr_ns": 100
+   },
+   "applies_when": "已算出 Fknee，需判断该网络是否按高速处理",
+   "not_applies_when": "线长含连接器/背板时不能只量板内段；差分对仍按单根各自判定",
+   "verify": {
+    "method": "manual",
+    "level": "D"
+   },
+   "conflicts": "12/F 隐含约 85ps/in，与 HS-5-004 的 140/180ps/in 不自洽，投板前须按后者把 Lcrit 乘 0.61（外层）/0.47（内层）"
+  },
+  {
+   "id": "A-003",
+   "hs": [
+    "HS-5-004"
+   ],
+   "topic": "highspeed_screening",
+   "title": "内外层传播延时 140/180ps/in",
+   "statement": "表层走线约 140ps/in、内层约 180ps/in；同一段 1in 内层比外层多 40ps，驱动路径同时含内外层时分段计算。",
+   "params": {
+    "outer_ps_per_in": 140,
+    "inner_ps_per_in": 180,
+    "delta_ps_per_in": 40
+   },
+   "applies_when": "需要把几何长度换算成电长度/时序时",
+   "not_applies_when": "表层 Er 在 1~4.2 不确定时只能取保守值",
+   "verify": {
+    "method": "manual",
+    "level": "D"
+   },
+   "conflicts": "与 12/F 的 85ps/in 差 1.7~2.1 倍，两者必须取舍并写进判定记录"
+  },
+  {
+   "id": "A-004",
+   "hs": [
+    "HS-8-018"
+   ],
+   "topic": "highspeed_screening",
+   "title": "表层只做短扇出，不豁免长度判据",
+   "statement": "表层一侧是空气，等效 Er 在 1~4.2 之间不确定，阻抗算了也不准；表层只做引脚短扇出，扇出后立即过孔进内层，差分不放表层。",
+   "params": {
+    "surface_er_min": 1,
+    "surface_er_max": 4.2
+   },
+   "applies_when": "信号需要从器件引脚出线到内层",
+   "not_applies_when": "表层必须走长线时不得以本条件豁免，仍需阻抗控制与长度判据",
+   "verify": {
+    "method": "geometry",
+    "level": "C"
+   },
+   "conflicts": "表层走长线省过孔与过孔 stub，代价是阻抗不可控与辐射大"
+  },
+  {
+   "id": "A-005",
+   "hs": [
+    "HS-8-051"
+   ],
+   "topic": "highspeed_screening",
+   "title": "BGA 扇出窄线只允许短段且高速取最短路径",
+   "statement": "BGA 扇出段线宽达不到目标阻抗属局部妥协，仅当扇出段短且速率不高可接受；≥3.125GHz 必须选最短扇出路径。",
+   "params": {
+    "shortest_fanout_required_above_ghz": 3.125
+   },
+   "applies_when": "BGA 器件下方线宽被迫变细",
+   "not_applies_when": "整段网络免控——此条只豁免扇出短段",
+   "verify": {
+    "method": "geometry",
+    "level": "C"
+   },
+   "conflicts": "走最短扇出可能牺牲出线层数/布线通道"
+  },
+  {
+   "id": "A-006",
+   "hs": [
+    "HS-3-041"
+   ],
+   "topic": "highspeed_screening",
+   "title": "上升沿取手册最大值不取 typ",
+   "statement": "手册给 tr/tf 时取 max；LVDS 的 tr 跨 0.26~1.5ns 共 5.8 倍，对应临界长度 1.04in 与 6in，取 typ 会偏乐观。",
+   "params": {
+    "lvds_tr_min_ns": 0.26,
+    "lvds_tr_max_ns": 1.5,
+    "tr_ratio": 5.8,
+    "lcrit_fast_edge_in": 1.04,
+    "lcrit_slow_edge_in": 6
+   },
+   "applies_when": "手册同时给出 tr 最小与最大值",
+   "not_applies_when": "器件内部已限摆幅/限斜率但手册只给 typ",
+   "verify": {
+    "method": "manual",
+    "level": "D"
+   },
+   "conflicts": "取 max 更保守，可能把本可省事的网络判成高速"
+  },
+  {
+   "id": "A-007",
+   "hs": [
+    "HS-8-013"
+   ],
+   "topic": "stackup",
+   "title": "板厚与层数的对应边界",
+   "statement": "≤14 层常用板厚 1.6mm；≥16 层需≥2mm；受导轨限制时削边，总层数与厚度不变，削边区不得有信号线。",
+   "params": {
+    "common_thickness_mm": 1.6,
+    "max_layers_at_1p6mm": 14,
+    "min_thickness_mm_at_16_layers": 2
+   },
+   "applies_when": "确定总层数后定单板厚度",
+   "not_applies_when": "机框/导轨有特殊限高时按结构约束另行核定",
+   "verify": {
+    "method": "manual",
+    "level": "D"
+   },
+   "conflicts": "加层降低布线难度与 EMC 风险，但成本与厚度上升"
+  },
+  {
+   "id": "A-008",
+   "hs": [
+    "HS-8-015"
+   ],
+   "topic": "stackup",
+   "title": "板材 Er 取值",
+   "statement": "FR4 常规 Er=4.2~4.3，降损耗板取 3.5~3.8；Er 与 tanδ 越小成本越高，tanδ 基本不随频率变化。",
+   "params": {
+    "fr4_er_min": 4.2,
+    "fr4_er_max": 4.3,
+    "lowloss_er_min": 3.5,
+    "lowloss_er_max": 3.8
+   },
+   "applies_when": "阻抗计算前确定 Er 输入",
+   "not_applies_when": "未给具体板材型号与 Dk/Df 分级，不能据此选牌号",
+   "verify": {
+    "method": "manual",
+    "level": "D"
+   },
+   "conflicts": "低 Er 板延时更小、损耗更低，但成本更高"
+  },
+  {
+   "id": "A-009",
+   "hs": [
+    "HS-8-016",
+    "HS-8-024"
+   ],
+   "topic": "stackup",
+   "title": "每个信号层必须紧邻完整参考平面",
+   "statement": "不允许存在没有紧邻完整参考平面的信号层，也不允许两条信号层相邻；电源层分块时参考面不完整，该层只能走低速。",
+   "params": {
+    "signal_layers_without_adjacent_reference_allowed": 0
+   },
+   "applies_when": "排层与分配信号层时",
+   "not_applies_when": "参考面为分割电源面时不得作为高速参考",
+   "verify": {
+    "method": "geometry",
+    "level": "C"
+   },
+   "conflicts": "每层都配完整参考会推高总层数"
+  },
+  {
+   "id": "A-010",
+   "hs": [
+    "HS-8-022"
+   ],
+   "topic": "stackup",
+   "title": "16 层参考分配 10+3+3",
+   "statement": "16 层参考分配为 10 信号层（含 2 表层）+3 电源层+3 地层；6 种电源时分布最广的 3.3V、2.5V 各占一整层，其余共用一层并分割。",
+   "params": {
+    "layers_total": 16,
+    "signal_layers": 10,
+    "power_layers": 3,
+    "ground_layers": 3,
+    "shared_power_layers": 1
+   },
+   "applies_when": "16 层板需给出可直接照做的分配",
+   "not_applies_when": "电源种类很少或板厚受限时按实际调整",
+   "verify": {
+    "method": "manual",
+    "level": "D"
+   },
+   "conflicts": "电源层多则信号层少，需与飞线密度权衡"
+  },
+  {
+   "id": "A-011",
+   "hs": [
+    "HS-8-072"
+   ],
+   "topic": "stackup",
+   "title": "20H 电源层内缩",
+   "statement": "电源层相对地层内缩 20×H（H=电源层到最近地层的介质厚），可把约 70% 电场能量限制在板内。",
+   "params": {
+    "power_inset_multiple_of_h": 20,
+    "field_containment_pct": 70
+   },
+   "applies_when": "电源层与地层构成平面电容对",
+   "not_applies_when": "布局阶段已把电源铜皮铺到板边、无法内缩时",
+   "verify": {
+    "method": "geometry",
+    "level": "C"
+   },
+   "conflicts": "板边损失电源铜皮，布局阶段就要预留空间"
+  },
+  {
+   "id": "A-012",
+   "hs": [
+    "HS-8-073"
+   ],
+   "topic": "stackup",
+   "title": "信号线到参考面边缘≥3H",
+   "statement": "长距离平行线之间与信号线到参考面边缘均需≥3H（H=介质厚）；3W 管信号对信号（线宽量纲），3H 管信号对板边/面边缘，两者不冲突可同时约束。",
+   "params": {
+    "trace_to_plane_edge_multiple_of_h": 3,
+    "parallel_trace_multiple_of_h": 3
+   },
+   "applies_when": "走线靠近平面或板边",
+   "not_applies_when": "不能用 3H 替代 3W 检查线间串扰（量纲不同）",
+   "verify": {
+    "method": "geometry",
+    "level": "C"
+   },
+   "conflicts": "板边留白压缩可用布线与布局面积"
+  },
+  {
+   "id": "A-013",
+   "hs": [
+    "HS-8-014"
+   ],
+   "topic": "impedance",
+   "title": "一般目标阻抗 50Ω/100Ω",
+   "statement": "单端对地一般取 50Ω，差分一般取 100Ω；只写单个数字是错误用法，必须带范围与适用条件。",
+   "params": {
+    "single_ended_ohm": 50,
+    "differential_ohm": 100
+   },
+   "applies_when": "器件无特殊阻抗要求时的通用高速网络",
+   "not_applies_when": "器件手册给出专用阻抗（如 DDR 单端 60Ω）时以器件为准",
+   "verify": {
+    "method": "manual",
+    "level": "D"
+   },
+   "conflicts": "目标阻抗与线宽/层厚相关，改阻抗可能要改叠层"
+  },
+  {
+   "id": "A-014",
+   "hs": [
+    "HS-8-014"
+   ],
+   "topic": "impedance",
+   "title": "阻抗允许范围 55±15 / 100±15",
+   "statement": "单端允许 55±15Ω（40~70Ω），差分允许 100±15Ω（85~115Ω）；同组网络阻抗必须一致。",
+   "params": {
+    "single_ohm_min": 40,
+    "single_ohm_max": 70,
+    "diff_ohm_min": 85,
+    "diff_ohm_max": 115
+   },
+   "applies_when": "板厂回算阻抗后判定是否可接受",
+   "not_applies_when": "存储器等有专用容差要求时按接口规范",
+   "verify": {
+    "method": "manual",
+    "level": "D"
+   },
+   "conflicts": "范围放宽有利布线，但同组一致性要求更严"
+  },
+  {
+   "id": "A-015",
+   "hs": [
+    "HS-7-055"
+   ],
+   "topic": "impedance",
+   "title": "DDR 单端 60±6Ω、差分 100~120Ω",
+   "statement": "DDR/DDR2 单端建议 60±6Ω，同组内必须一致；CK/CK# 与差分 MDQS 取 100~120Ω。",
+   "params": {
+    "ddr_single_ohm_nom": 60,
+    "ddr_single_ohm_tol": 6,
+    "ddr_diff_ohm_min": 100,
+    "ddr_diff_ohm_max": 120
+   },
+   "applies_when": "存储器接口单端与差分网络",
+   "not_applies_when": "DDR3/DDR4 之后的内容本技能未覆盖",
+   "verify": {
+    "method": "manual",
+    "level": "D"
+   },
+   "conflicts": "与通用 50/100Ω 不同，同板多接口时需分组设定"
+  },
+  {
+   "id": "A-016",
+   "hs": [
+    "HS-8-020"
+   ],
+   "topic": "impedance",
+   "title": "线宽反算算例（16 层 FR4）",
+   "statement": "Er=4.2、铜厚 0.69mil 时：表层微带 H=3.94mil、W=6mil 得 55.22Ω；内层非对称带状 H1=3.94/H=15.16、W=4mil 得 51.93Ω；内层差分 W=4/S=6mil 得 92.56Ω。流程为选模型→输入 Er/T/H/Z0→得 W→按板厂可用线宽取整→回算 Z0。",
+   "params": {
+    "er": 4.2,
+    "copper_mil": 0.69,
+    "microstrip_h_mil": 3.94,
+    "microstrip_w_mil": 6,
+    "microstrip_z_ohm": 55.22,
+    "stripline_w_mil": 4,
+    "stripline_z_ohm": 51.93,
+    "diff_w_mil": 4,
+    "diff_s_mil": 6,
+    "diff_z_ohm": 92.56
+   },
+   "applies_when": "按叠层反算线宽并需回算确认",
+   "not_applies_when": "这些是示例不是标准值，换叠层参数必须重算",
+   "verify": {
+    "method": "geometry",
+    "level": "C"
+   },
+   "conflicts": "取整到板厂可用线宽后阻抗会偏移，必须回算"
+  },
+  {
+   "id": "A-017",
+   "hs": [
+    "HS-6-051"
+   ],
+   "topic": "impedance",
+   "title": "板厂阻抗公差 ±10%",
+   "statement": "板厂阻抗公差常见 ±10%，验收时按目标值±10%判定，超出即需调整叠层或线宽。",
+   "params": {
+    "impedance_tolerance_pct": 10
+   },
+   "applies_when": "向板厂下阻抗控制单与验收阻抗",
+   "not_applies_when": "板厂自报更高精度时以其工艺能力为准",
+   "verify": {
+    "method": "manual",
+    "level": "D"
+   },
+   "conflicts": "±10% 对 100Ω 差分即 90~110Ω，比 85~115Ω 更严"
+  },
+  {
+   "id": "A-018",
+   "hs": [
+    "HS-8-032"
+   ],
+   "topic": "termination",
+   "title": "反射系数与开路全反射",
+   "statement": "ρ=(Z2-Z1)/(Z2+Z1)；接收端开路 ρ=+1，电压叠加成 2 倍驱动电平；短路 ρ=-1 形成回沟；源端 Rs=Z0 时 ρ=0。阻抗控制只管沿线连续，末端吸收由端接决定。",
+   "params": {
+    "open_end_rho": 1,
+    "short_end_rho": -1,
+    "matched_rho": 0,
+    "open_end_overshoot_multiple": 2
+   },
+   "applies_when": "阻抗已控制但仍有振铃/过冲时定位原因",
+   "not_applies_when": "多点拓扑末端端接位置错误时仍会反射",
+   "verify": {
+    "method": "manual",
+    "level": "D"
+   },
+   "conflicts": "端接吸收反射但引入功耗或降低线上电平"
+  },
+  {
+   "id": "A-019",
+   "hs": [
+    "HS-8-033"
+   ],
+   "topic": "termination",
+   "title": "源端串联 Rs=Z0，仅点对点",
+   "statement": "源端串联电阻 Rs 与驱动器输出阻抗串成 Z0（案例取 33Ω），紧贴驱动端引脚；只适合点对点，多点只能用菊花链。代价是线上电平只有驱动电平一半且边沿变缓。",
+   "params": {
+    "rs_ohm_example": 33,
+    "line_level_ratio": 0.5,
+    "point_to_point_only": 1
+   },
+   "applies_when": "单驱动单负载、需要消振铃且不愿付直流功耗",
+   "not_applies_when": "多点/星形拓扑；接收端需要满幅电平的场合",
+   "verify": {
+    "method": "geometry",
+    "level": "C"
+   },
+   "conflicts": "边沿变缓与时序紧的矛盾，需重算时序余量"
+  },
+  {
+   "id": "A-020",
+   "hs": [
+    "HS-8-034"
+   ],
+   "topic": "termination",
+   "title": "串联匹配禁止星形拓扑",
+   "statement": "串联匹配的多点网络只能菊花链，禁止星形；星形下每个分支都是 stub，反射失控。",
+   "params": {
+    "star_topology_with_series_allowed": 0
+   },
+   "applies_when": "单端多点网络需选拓扑",
+   "not_applies_when": "并联/末端端接的多点网络可按 fly-by 布置",
+   "verify": {
+    "method": "geometry",
+    "level": "C"
+   },
+   "conflicts": "菊花链限制器件摆放顺序，可能拉长部分支路"
+  },
+  {
+   "id": "A-021",
+   "hs": [
+    "HS-3-043"
+   ],
+   "topic": "termination",
+   "title": "LVDS 接收端 100Ω 并联且不得重复加",
+   "statement": "LVDS 接收端并联 100Ω，紧贴输入引脚；器件已内置终端时绝不外加，否则等效 50Ω、摆幅砍半。",
+   "params": {
+    "lvds_rt_ohm": 100,
+    "effective_ohm_if_duplicated": 50
+   },
+   "applies_when": "点到点 LVDS 链路",
+   "not_applies_when": "接收器件已内置 100Ω 终端",
+   "verify": {
+    "method": "drc",
+    "level": "B"
+   },
+   "conflicts": "距离引脚越远越易形成 stub，需挤占器件周边空间"
+  },
+  {
+   "id": "A-022",
+   "hs": [
+    "HS-7-020"
+   ],
+   "topic": "termination",
+   "title": "SSTL-2 端接值 25/50Ω 与 VTT 容差",
+   "statement": "SSTL-2 取 Rs=25Ω、RT=50Ω、VTT=VREF±40mV；Class II 线路电流约 16.2mA，VTT 平面与匹配电阻必须先布。",
+   "params": {
+    "rs_ohm": 25,
+    "rt_ohm": 50,
+    "vtt_mv_around_vref": 40,
+    "line_current_ma": 16.2
+   },
+   "applies_when": "DDR（SSTL-2）单端总线端接",
+   "not_applies_when": "DDR2 数据组已改用 ODT，地址/命令仍需外部端接",
+   "verify": {
+    "method": "manual",
+    "level": "D"
+   },
+   "conflicts": "VTT 端接有直流功耗，需进电源预算"
+  },
+  {
+   "id": "A-023",
+   "hs": [
+    "HS-8-044"
+   ],
+   "topic": "crosstalk",
+   "title": "并行信号中心距≥3W",
+   "statement": "两条并行信号中心距不小于 3 倍线宽，可减少约 70% 互容/互感耦合；对相邻层同样有效，相邻层建议交叉走线。",
+   "params": {
+    "center_to_center_multiple_of_width": 3,
+    "crosstalk_reduction_pct": 70
+   },
+   "applies_when": "两条单端信号长距离平行，按中心距而非边到边度量",
+   "not_applies_when": "差分对内部按差分阻抗规则；垂直交叉；出现第三根线或参考面不完整时 70% 不再成立",
+   "verify": {
+    "method": "drc",
+    "level": "B"
+   },
+   "conflicts": "布线密度不足时高速时钟等极敏感信号必须先满足 3W，其余需仿真或实测验证"
+  },
+  {
+   "id": "A-024",
+   "hs": [
+    "HS-3-038"
+   ],
+   "topic": "crosstalk",
+   "title": "单端线距差分对 2mil 导致三次谐波超标",
+   "statement": "133MHz 单端线与差分对相距 2mil、并行 1400mil 时，399MHz 处超标；间距改到 20mil 解决。查间距不能只查等长。",
+   "params": {
+    "fail_spacing_mil": 2,
+    "fail_parallel_length_mil": 1400,
+    "fail_freq_mhz": 399,
+    "pass_spacing_mil": 20,
+    "harmonics_order": 3
+   },
+   "applies_when": "低速单端线长距离贴着高速差分对平行",
+   "not_applies_when": "差分对内部两根之间的间距",
+   "verify": {
+    "method": "drc",
+    "level": "B"
+   },
+   "conflicts": "20mil 间距要占通道，高速区域需预留区域禁布"
+  },
+  {
+   "id": "A-025",
+   "hs": [
+    "HS-8-052"
+   ],
+   "topic": "crosstalk",
+   "title": "蛇形线平行段仍须满足 3W",
+   "statement": "蛇形线的平行段必须满足 3W，且高频关键信号尽量不走蛇形。",
+   "params": {
+    "serpentine_parallel_multiple_of_width": 3
+   },
+   "applies_when": "为等长而绕制的蛇形线",
+   "not_applies_when": "把蛇形线段当作可忽略串扰的例外",
+   "verify": {
+    "method": "drc",
+    "level": "B"
+   },
+   "conflicts": "满足 3W 会拉长蛇形区并加重布线密度"
+  },
+  {
+   "id": "A-026",
+   "hs": [
+    "HS-7-056"
+   ],
+   "topic": "crosstalk",
+   "title": "DDR 数据组等长与组间距",
+   "statement": "DDR 数据组组内等长差 20mil、过孔数相同、同层、完整地参考；组间间距 500mil；组间阻抗与布线条件一致。",
+   "params": {
+    "intra_group_length_mil": 20,
+    "inter_group_spacing_mil": 500,
+    "same_layer": 1,
+    "same_via_count": 1
+   },
+   "applies_when": "DDR 数据组布线与等长检查",
+   "not_applies_when": "地址/命令组的容差不同（100mil 量级）",
+   "verify": {
+    "method": "drc",
+    "level": "B"
+   },
+   "conflicts": "同层同过孔数的要求限制换层自由，可能拉长绕线"
+  },
+  {
+   "id": "A-027",
+   "hs": [
+    "HS-8-042"
+   ],
+   "topic": "return_path",
+   "title": "换层处同属性回流孔≤50mil",
+   "statement": "信号过孔旁必须加同属性（地/同电源）回流孔，距离≤50mil；最好不改变参考层，改变时保持网络属性不变，参考层网络不同则两参考层间距尽量近。",
+   "params": {
+    "return_via_max_distance_mil": 50
+   },
+   "applies_when": "信号换层且参考平面发生变化",
+   "not_applies_when": "回流孔不能替代参考平面完整；换层密集处各回流孔彼此须留间距",
+   "verify": {
+    "method": "geometry",
+    "level": "C"
+   },
+   "conflicts": "回流孔占通道并增加过孔数（过孔是容性负载）；面板接口/时钟/差分不允许为密度省回流孔"
+  },
+  {
+   "id": "A-028",
+   "hs": [
+    "HS-8-040"
+   ],
+   "topic": "return_path",
+   "title": "禁止高速线跨分割缝",
+   "statement": "高速线不得跨越参考平面的缝隙/开槽，否则回流被迫绕行、驱动与回流间距变大，造成阻抗不连续与串扰集中。",
+   "params": {
+    "cross_split_allowed": 0
+   },
+   "applies_when": "走线下方参考平面存在分割、开槽或被反焊盘掏空",
+   "not_applies_when": "参考面上无分割的完整地/电源层",
+   "verify": {
+    "method": "geometry",
+    "level": "C"
+   },
+   "conflicts": "避开分割缝可能导致绕线加长，需回到长度判据重算"
+  },
+  {
+   "id": "A-029",
+   "hs": [
+    "HS-8-024"
+   ],
+   "topic": "return_path",
+   "title": "分割电源面之上只走低速",
+   "statement": "以分割电源面为参考的层只走控制/JTAG 等低速线；回流会被分割缝切断，速率一上去就是回流灾难。",
+   "params": {
+    "split_plane_highspeed_allowed": 0
+   },
+   "applies_when": "某信号层只能以分块电源面为参考（如 3.3V/2.5V 共用一层分割）",
+   "not_applies_when": "电源层整片完整且与地层距离近、耦合好时，可作参考",
+   "verify": {
+    "method": "manual",
+    "level": "D"
+   },
+   "conflicts": "把该层留作低速会减少高速可用布线层"
+  },
+  {
+   "id": "A-030",
+   "hs": [
+    "HS-8-054"
+   ],
+   "topic": "via",
+   "title": "换层产生 stub，靠走外层或背钻缩短",
+   "statement": "走L3 stub=3-16约70mil；走L14 stub=14-16约10mil，推荐L14；或背钻。",
+   "params": {
+    "board_thickness_mil": 80,
+    "layers": 16,
+    "routed_layer": 3,
+    "stub_mil": 70
+   },
+   "applies_when": "通孔穿过未使用的层",
+   "not_applies_when": "盲孔/埋孔或走靠外层时 stub 显著缩短；不得自拟背钻阈值",
+   "verify": {
+    "method": "geometry",
+    "level": "C"
+   },
+   "conflicts": "背钻增加工序与成本；走外层又带来表层阻抗不可控问题"
+  },
+  {
+   "id": "A-031",
+   "hs": [
+    "HS-8-066"
+   ],
+   "topic": "via",
+   "title": "过孔通流按镀铜截面积算",
+   "statement": "过孔载流面积 A=π×内径×镀铜厚；外径 25mil/内径 10mil/镀铜 1.5mil 时 A=47.1mil²，温升 10℃ 下单孔 1.5A，故 4.5A 需求需 5 孔。",
+   "params": {
+    "via_outer_mil": 25,
+    "via_drill_mil": 10,
+    "plating_mil": 1.5,
+    "area_mil2": 47.1,
+    "current_per_via_a": 1.5,
+    "delta_t_c": 10
+   },
+   "applies_when": "电源/地过孔数量按电流估算",
+   "not_applies_when": "信号过孔不承担通流；平面通流另按 宽度×铜厚 计算",
+   "verify": {
+    "method": "geometry",
+    "level": "C"
+   },
+   "conflicts": "多打孔占面积；花焊盘连接面积小于全连接，主要通流手段仍是多打孔"
+  },
+  {
+   "id": "A-032",
+   "hs": [
+    "HS-8-064"
+   ],
+   "topic": "via",
+   "title": "去耦电容每引脚两个过孔",
+   "statement": "每个去耦电容引脚打两个过孔以消除引线影响；有盲埋孔时可直接焊盘内打孔（via in pad）。",
+   "params": {
+    "vias_per_decoupling_pin": 2
+   },
+   "applies_when": "去耦电容接地/电源引脚连到平面",
+   "not_applies_when": "通孔工艺下焊盘内打孔会漏锡，需按板厂工艺确认",
+   "verify": {
+    "method": "geometry",
+    "level": "C"
+   },
+   "conflicts": "每引脚两孔增加过孔数与布线面积"
+  },
+  {
+   "id": "B-001",
+   "hs": [
+    "HS-8-066"
+   ],
+   "topic": "current_capacity",
+   "title": "铜箔载流按截面积算",
+   "statement": "Imax=K·T^0.44·A^0.725；外层 K≈0.048、内层 K≈0.024，T 为允许温升(℃)，A 为截面积(mil²)；结果只能参考、必须降额。",
+   "params": {
+    "formula": "Imax=K*T^0.44*A^0.725",
+    "k_outer": 0.048,
+    "k_inner": 0.024,
+    "t_unit": "degC",
+    "area_unit": "mil2"
+   },
+   "applies_when": "按给定温升反算平面/走线/过孔的通流上限，并留降额",
+   "not_applies_when": "高频交流、趋肤效应显著或存在并联分流路径时需另算",
+   "verify": {
+    "method": "geometry",
+    "level": "C"
+   },
+   "conflicts": "加宽受布线通道限制时改用多层并联、加大铜厚或多打电源过孔"
+  },
+  {
+   "id": "B-002",
+   "hs": [
+    "HS-8-066"
+   ],
+   "topic": "current_capacity",
+   "title": "过孔截面只算孔壁",
+   "statement": "过孔 A=π×内径×镀铜厚度，不能把内外径之间整片面积当截面；外径25/内径10/镀铜1.5mil → A=47.1mil²，按 T=10℃ 记 1.5A/孔。",
+   "params": {
+    "formula": "A=pi*ID*plating",
+    "id_mil": 10,
+    "od_mil": 25,
+    "plating_mil": 1.5,
+    "area_mil2": 47.1,
+    "current_per_via_a": 1.5,
+    "temp_rise_c": 10
+   },
+   "applies_when": "用普通过孔给电源/地平面通流时估算单孔能力",
+   "not_applies_when": "以裸算值（约2.2A）当验收值；验收必须用降额后的 1.5A/孔",
+   "verify": {
+    "method": "geometry",
+    "level": "C"
+   },
+   "conflicts": "孔位受限时改花焊盘灌锡、加大内径或增加并联孔数"
+  },
+  {
+   "id": "B-003",
+   "hs": [
+    "HS-2-034",
+    "HS-8-066",
+    "HS-2-031"
+   ],
+   "topic": "current_capacity",
+   "title": "平面宽度取有效宽度并降额30%",
+   "statement": "平面 A=有效宽度×铜厚；被过孔与信号线割断后有效宽度只剩180mil → A=259mil² → 2.75A，再降额30% → 1.9A < 3.6A 需求，必然压降。",
+   "params": {
+    "geom_width_mil": 550,
+    "effective_width_mil": 180,
+    "area_mil2": 259,
+    "current_raw_a": 2.75,
+    "derate": 0.3,
+    "current_derated_a": 1.9,
+    "load_a": 3.6
+   },
+   "applies_when": "电源平面/铜皮上存在过孔、信号线穿行或开槽时核算通流",
+   "not_applies_when": "平面完整无割裂且无大电流时可按几何宽度直接算",
+   "verify": {
+    "method": "geometry",
+    "level": "C"
+   },
+   "conflicts": "宽度不够时禁止平面内走信号线、禁止密集打非电源过孔，或改多层并联"
+  },
+  {
+   "id": "B-004",
+   "hs": [
+    "HS-2-031"
+   ],
+   "topic": "current_capacity",
+   "title": "模块输出到平面单孔过不了3.6A",
+   "statement": "模块输出经单个过孔接平面无法承载3.6A，每个分支至少加4个过孔并联。",
+   "params": {
+    "load_a": 3.6,
+    "vias_per_branch_min": 4
+   },
+   "applies_when": "电源模块/连接器出口到电源平面的过渡处",
+   "not_applies_when": "小电流分支（单孔裕量足够）无需强制4孔",
+   "verify": {
+    "method": "geometry",
+    "level": "C"
+   },
+   "conflicts": "空间不足时改加宽铜皮开口或就近增加分支"
+  },
+  {
+   "id": "B-005",
+   "hs": [
+    "HS-8-060"
+   ],
+   "topic": "power_integrity",
+   "title": "目标阻抗由允许纹波与动态电流定",
+   "statement": "Z0=ΔV/ΔI；算例 1.8V 取5%纹波、ΔI=50%即0.25A → Z0=0.36Ω，全板各处电源-地阻抗须低于该值。",
+   "params": {
+    "formula": "Z0=dV/dI",
+    "v_nom": 1.8,
+    "dv_pct": 5,
+    "di_ratio": 0.5,
+    "imax_a": 0.5,
+    "z0_ohm": 0.36
+   },
+   "applies_when": "为某电源轨设定去耦目标阻抗并校核电容配置",
+   "not_applies_when": "本技能未覆盖随频率变化的完整PDN阻抗曲线与腔体谐振，需仿真",
+   "verify": {
+    "method": "manual",
+    "level": "B"
+   },
+   "conflicts": "单靠大容值降不下来时改并联多颗低ESR电容并缩短引线"
+  },
+  {
+   "id": "B-006",
+   "hs": [
+    "HS-8-072"
+   ],
+   "topic": "power_integrity",
+   "title": "电源层相对地层内缩20H",
+   "statement": "电源层相对地层内缩20×H（H为电源到最近地层的介质厚），约70%电场被限制在板内，内缩越多越好。",
+   "params": {
+    "inset_ratio_h": 20,
+    "field_contained_pct": 70
+   },
+   "applies_when": "板边电源平面辐射/边缘场控制，且布局阶段已预留板边留白",
+   "not_applies_when": "布线完成后再补内缩会切断已有铜皮，不可事后执行",
+   "verify": {
+    "method": "geometry",
+    "level": "B"
+   },
+   "conflicts": "内缩牺牲板边铜皮与布线面积，需在布局阶段与走线通道一并权衡"
+  },
+  {
+   "id": "B-007",
+   "hs": [
+    "HS-8-042",
+    "HS-8-085"
+   ],
+   "topic": "power_integrity",
+   "title": "换层与跨分割需50mil内同属性回流孔",
+   "statement": "信号过孔旁须加与参考层同属性的回流孔，距离≤50mil；必须跨分割时在两分割平面间桥接，且桥接位置与回流路径重合。",
+   "params": {
+    "return_via_dist_mil": 50,
+    "bridge_required": 1
+   },
+   "applies_when": "信号换层导致参考层网络改变，或必须跨越平面分割缝",
+   "not_applies_when": "不换层且参考面完整时无需额外回流孔",
+   "verify": {
+    "method": "drc",
+    "level": "A"
+   },
+   "conflicts": "回流孔占用通道并增加容性负载，面板接口/时钟/差分优先保证，不得为密度省孔"
+  },
+  {
+   "id": "B-008",
+   "hs": [
+    "HS-7-020"
+   ],
+   "topic": "power_integrity",
+   "title": "VTT类端接电源的量化指标",
+   "statement": "SSTL-2 端接取 Rs=25Ω、RT=50Ω，VTT 须为 VREF±40mV。",
+   "params": {
+    "rs_ohm": 25,
+    "rt_ohm": 50,
+    "vtt_tol_mv": 40
+   },
+   "applies_when": "DDR/SSTL 类总线的外部端接与 VTT 电源设计",
+   "not_applies_when": "器件已内置ODT且由片内端接时不再外加",
+   "verify": {
+    "method": "manual",
+    "level": "B"
+   },
+   "conflicts": "省掉VTT需同时满足同控制器<2片、走线<2英寸且仿真通过"
+  },
+  {
+   "id": "B-009",
+   "hs": [
+    "HS-2-025",
+    "HS-8-060"
+   ],
+   "topic": "decoupling",
+   "title": "单颗电容ESR不达标时并联",
+   "statement": "目标阻抗0.36Ω时，单颗22µF钽ESR 0.604Ω不合格，两颗并联0.302Ω合格；低频段阻抗由ESR主导。",
+   "params": {
+    "cap_uf": 22,
+    "esr_single_ohm": 0.604,
+    "esr_parallel2_ohm": 0.302,
+    "z0_ohm": 0.36
+   },
+   "applies_when": "低频段（ESR主导区）核算去耦是否满足目标阻抗",
+   "not_applies_when": "高频段需小封装陶瓷，靠并联大容值无效",
+   "verify": {
+    "method": "manual",
+    "level": "B"
+   },
+   "conflicts": "并联颗数增加占面积与成本，可先换更低ESR型号"
+  },
+  {
+   "id": "B-010",
+   "hs": [
+    "HS-8-064"
+   ],
+   "topic": "decoupling",
+   "title": "每个电容引脚打两个过孔",
+   "statement": "去耦电容每个引脚打2个过孔；有盲埋孔时直接在焊盘内打多孔（via in pad）以消除引线影响。",
+   "params": {
+    "vias_per_pin": 2,
+    "via_in_pad_allowed": 1
+   },
+   "applies_when": "所有去耦/旁路电容的接地与电源引脚连接",
+   "not_applies_when": "仅有通孔工艺且焊盘太小时只能焊盘外加孔，但仍应保证2孔",
+   "verify": {
+    "method": "geometry",
+    "level": "C"
+   },
+   "conflicts": "引线加粗只降不到20%阻抗，只能靠缩短引线并增加孔数"
+  },
+  {
+   "id": "B-011",
+   "hs": [
+    "HS-1-005"
+   ],
+   "topic": "decoupling",
+   "title": "每个电源引脚就近一颗0.1µF/1µF",
+   "statement": "每个Vcc引脚就近放一颗0.1µF或1µF电容，同一器件还可在最远处再放一颗抑制辐射。",
+   "params": {
+    "cap_near_uf": 0.1,
+    "cap_alt_uf": 1,
+    "caps_per_pin": 1
+   },
+   "applies_when": "IC电源引脚的高频去耦配置",
+   "not_applies_when": "具体放置半径数值本技能未覆盖，需按器件手册或仿真确定",
+   "verify": {
+    "method": "geometry",
+    "level": "C"
+   },
+   "conflicts": "数量增加占用布局面积，需与目标阻抗计算结果平衡"
+  },
+  {
+   "id": "B-012",
+   "hs": [
+    "HS-2-017"
+   ],
+   "topic": "capacitor_selection",
+   "title": "禁用Y5V，X7R/X5R至少降额20%",
+   "statement": "NP0/X7R/X5R可用，Y5V不用（容值变化+22%~−82%，X7R/X5R为±15%）；X7R额定电压下只剩约75%，故至少降额20%。",
+   "params": {
+    "y5v_plus_pct": 22,
+    "y5v_minus_pct": -82,
+    "x7r_tol_pct": 15,
+    "x7r_at_rated_pct": 75,
+    "derate_pct": 20
+   },
+   "applies_when": "陶瓷去耦/滤波电容的介质与额定电压选型",
+   "not_applies_when": "NP0 类温度稳定介质不受偏压降容约束",
+   "verify": {
+    "method": "manual",
+    "level": "B"
+   },
+   "conflicts": "大容值小封装多为Y5V，需提高额定电压或改多颗X7R并联"
+  },
+  {
+   "id": "B-013",
+   "hs": [
+    "HS-2-018"
+   ],
+   "topic": "capacitor_selection",
+   "title": "Y5V直流偏压下容值崩塌",
+   "statement": "22µF/10V Y5V 在5V偏压下只剩4.4µF，在10V偏压下只剩2.2µF（额定的20%）。",
+   "params": {
+    "nominal_uf": 22,
+    "rated_v": 10,
+    "at_5v_uf": 4.4,
+    "at_10v_uf": 2.2
+   },
+   "applies_when": "评估已选Y5V电容在真实直流偏压下的有效容值",
+   "not_applies_when": "X7R/X5R 的偏压曲线不同，不能用本组数值",
+   "verify": {
+    "method": "manual",
+    "level": "B"
+   },
+   "conflicts": "容值不足时提高额定电压或改用X7R/多颗并联"
+  },
+  {
+   "id": "B-014",
+   "hs": [
+    "HS-2-019"
+   ],
+   "topic": "capacitor_selection",
+   "title": "钽电容降额50%/70%",
+   "statement": "钽电容一般按≤50%额定电压使用；强感性、低阻源、大瞬变任一条件成立时按70%降额使用。",
+   "params": {
+    "derate_normal": 0.5,
+    "derate_stress": 0.7
+   },
+   "applies_when": "钽电容在电源轨上的额定电压选型",
+   "not_applies_when": "陶瓷/铝电解按各自规则，不套用钽的降额比例",
+   "verify": {
+    "method": "manual",
+    "level": "B"
+   },
+   "conflicts": "降额越足越安全但容量/体积成本上升，需按实际源阻抗判断"
+  },
+  {
+   "id": "B-015",
+   "hs": [
+    "HS-2-012",
+    "HS-4-017"
+   ],
+   "topic": "capacitor_selection",
+   "title": "LDO输出电容有ESR下限",
+   "statement": "10µF输出电容时ESR须在20mΩ~3Ω窗口内；过低的6mΩ陶瓷会导致上电1.8V尖峰，禁止用铝电解。",
+   "params": {
+    "cout_uf": 10,
+    "esr_min_mohm": 20,
+    "esr_max_mohm": 3000,
+    "ceramic_esr_mohm": 6
+   },
+   "applies_when": "LDO（如LT1963类）输出电容选型与环路稳定性校核",
+   "not_applies_when": "开关电源输出电容追求低ESR，不受此下限约束",
+   "verify": {
+    "method": "manual",
+    "level": "B"
+   },
+   "conflicts": "纯陶瓷方案需靠铜箔阻抗补足ESR下限，或钽+陶瓷组合"
+  },
+  {
+   "id": "B-016",
+   "hs": [
+    "HS-2-026"
+   ],
+   "topic": "capacitor_selection",
+   "title": "铝电解低温ESR翻倍",
+   "statement": "铝电解−10℃的ESR是20℃的2倍，−30℃可达数倍，低温下滤波失效（案例5V纹波800mV导致硬盘停转）。",
+   "params": {
+    "esr_ratio_at_m10c": 2,
+    "case_ripple_mv": 800
+   },
+   "applies_when": "低温工作或宽温环境的铝电解滤波选型",
+   "not_applies_when": "常温室内产品且无低温考核时可放宽",
+   "verify": {
+    "method": "manual",
+    "level": "B"
+   },
+   "conflicts": "换固态/陶瓷会牺牲容量与成本，需按温区权衡"
+  },
+  {
+   "id": "B-017",
+   "hs": [
+    "HS-2-022"
+   ],
+   "topic": "capacitor_selection",
+   "title": "大容量钽用多颗小容值并联",
+   "statement": "10µF/6.3V 钽 ESR 1500mΩ，而150µF 钽仅125mΩ；大容量应多用几颗小容值并联而非单颗大容值。",
+   "params": {
+    "small_uf": 10,
+    "small_esr_mohm": 1500,
+    "big_uf": 150,
+    "big_esr_mohm": 125
+   },
+   "applies_when": "需要大容量储能同时要求低ESR的电源滤波",
+   "not_applies_when": "空间极紧张、只允许单颗时无法并联",
+   "verify": {
+    "method": "manual",
+    "level": "B"
+   },
+   "conflicts": "多颗并联占面积，需与布局密度权衡"
+  },
+  {
+   "id": "B-018",
+   "hs": [
+    "HS-2-053",
+    "HS-2-052",
+    "HS-2-056"
+   ],
+   "topic": "inductor_bead",
+   "title": "50MHz以上改用电感为磁珠",
+   "statement": "磁珠耗能（转热）、电感储能（反射形成二次EMI）；50MHz以上用电感滤波性能差应换磁珠，且磁珠绝不能放在DC/DC电感位。",
+   "params": {
+    "bead_freq_mhz": 50,
+    "bead_in_dcdc_inductor_slot": 0
+   },
+   "applies_when": "芯片级电源引脚的高频噪声滤波器件选型",
+   "not_applies_when": "需要储能/稳流的DC/DC功率电感位置只能用电感",
+   "verify": {
+    "method": "manual",
+    "level": "C"
+   },
+   "conflicts": "磁珠DCR更低压降更低但过流会损坏，只用于大电流无关处"
+  },
+  {
+   "id": "B-019",
+   "hs": [
+    "HS-2-032"
+   ],
+   "topic": "inductor_bead",
+   "title": "电感DCR压降必须进预算",
+   "statement": "ΔV=Imax×DCR：2.7A、0.088Ω → 0.158V，占1.8V的8.8%；≤1.8V且>1A的轨宁可选低DCR而牺牲滤波效果。",
+   "params": {
+    "formula": "dV=Imax*DCR",
+    "imax_a": 2.7,
+    "dcr_ohm": 0.088,
+    "dv_v": 0.158,
+    "dv_pct": 8.8
+   },
+   "applies_when": "低压大电流轨上串接电感/磁珠时的直流压降核算",
+   "not_applies_when": "电流很小或压降裕量充足时可忽略",
+   "verify": {
+    "method": "geometry",
+    "level": "C"
+   },
+   "conflicts": "低DCR电感通常电感量小、纹波大，需与输出纹波要求平衡"
+  },
+  {
+   "id": "B-020",
+   "hs": [
+    "HS-4-063"
+   ],
+   "topic": "inductor_bead",
+   "title": "电感电流纹波取平均电流20%~40%",
+   "statement": "电感电流波动取平均电流的20%~40%，按“纹波系数→峰值电流→额定电流”三步选型，额定电流按峰值并降额。",
+   "params": {
+    "ripple_min": 0.2,
+    "ripple_max": 0.4,
+    "steps": 3
+   },
+   "applies_when": "DC/DC 降压电感的电感量与额定电流选型",
+   "not_applies_when": "纹波系数过小则电流检测环路建不起来，过大则进不了连续模式",
+   "verify": {
+    "method": "manual",
+    "level": "B"
+   },
+   "conflicts": "电感量增大纹波变好但DCR/SRF恶化，需同时核压降"
+  },
+  {
+   "id": "B-021",
+   "hs": [
+    "HS-4-005",
+    "HS-4-001"
+   ],
+   "topic": "ldo",
+   "title": "LDO压差随电流与温度变化",
+   "statement": "压差0.10V@1mA、0.22V@100mA、0.35V@500mA、0.55V@1.5A；常温满载max 450mV，125℃满载max 550mV。",
+   "params": {
+    "dropout_1ma_v": 0.1,
+    "dropout_100ma_v": 0.22,
+    "dropout_500ma_v": 0.35,
+    "dropout_1500ma_v": 0.55,
+    "dropout_max_25c_v": 0.45,
+    "dropout_max_125c_mv": 550
+   },
+   "applies_when": "校核 Vin(min)−Vout ≥ Dropout(max)，须按最高结温与最大电流取压差",
+   "not_applies_when": "DC/DC 拓扑无压差约束，不适用",
+   "verify": {
+    "method": "manual",
+    "level": "B"
+   },
+   "conflicts": "压差不足时改DC/DC或将输入轨抬高，并留20%输入余量"
+  },
+  {
+   "id": "B-022",
+   "hs": [
+    "HS-4-008",
+    "HS-4-009"
+   ],
+   "topic": "ldo",
+   "title": "LDO结温按热阻算到125℃以下",
+   "statement": "Tj=TA+PTOT×Rθ(JA)；算例 1.8V/500mA、VIN 3.45V、TA=50℃、Rθ(JA)=28℃/W → PTOT=0.875W → 74.5℃ < 125℃。",
+   "params": {
+    "formula": "Tj=TA+PTOT*RthJA",
+    "ta_c": 50,
+    "rth_ja_cw": 28,
+    "ptot_w": 0.875,
+    "tj_c": 74.5,
+    "tj_max_c": 125
+   },
+   "applies_when": "LDO/线性器件热校核，须VIN(max)与IOUT(max)同时成立",
+   "not_applies_when": "只给出Rθ(JC) 时须先按 Rθ(JA)=Rθ(JC)+Rθ(CA) 换算",
+   "verify": {
+    "method": "manual",
+    "level": "B"
+   },
+   "conflicts": "超温时降流、加大散热铜皮/过孔或改开关电源"
+  },
+  {
+   "id": "B-023",
+   "hs": [
+    "HS-4-006",
+    "HS-4-004"
+   ],
+   "topic": "ldo",
+   "title": "LDO单颗耗散不超3W、电流不超1.5A",
+   "statement": "P=(Vin−Vout)×I，单颗≤3W（3.3→1.5V/1A 即1.8W）；LDO最大1.5A级，超过需DC/DC或多管并联。",
+   "params": {
+    "formula": "P=(Vin-Vout)*I",
+    "p_max_w": 3,
+    "i_max_a": 1.5,
+    "example_w": 1.8
+   },
+   "applies_when": "LDO 与 DC/DC 的架构选择判据",
+   "not_applies_when": "DC/DC 效率75%~92%，大电流场景不受3W限制",
+   "verify": {
+    "method": "manual",
+    "level": "B"
+   },
+   "conflicts": "耗散接近3W时改DC/DC，或用DC/DC降压+LDO后级两级方案"
+  },
+  {
+   "id": "B-024",
+   "hs": [
+    "HS-4-002"
+   ],
+   "topic": "ldo",
+   "title": "分压下臂电流不小于10mA",
+   "statement": "可调LDO分压须满足 1.25V/R1 ≥ 10mA，IADJ=50µA可忽略，R1取100Ω~1.2kΩ。",
+   "params": {
+    "vref_v": 1.25,
+    "i_div_min_ma": 10,
+    "iadj_ua": 50,
+    "r1_min_ohm": 100,
+    "r1_max_ohm": 1200
+   },
+   "applies_when": "可调输出版LDO的分压电阻取值",
+   "not_applies_when": "固定输出版本无外部反馈分压，不适用",
+   "verify": {
+    "method": "geometry",
+    "level": "C"
+   },
+   "conflicts": "R1过小空载功耗大，过大则下臂电流不足使输出偏高"
+  },
+  {
+   "id": "B-025",
+   "hs": [
+    "HS-4-017"
+   ],
+   "topic": "ldo",
+   "title": "LDO的PSRR只到几百kHz",
+   "statement": "低频PSRR约65dB，10kHz后快速下滑，1MHz仅约10dB，故LDO只对几百kHz以内噪声有效。",
+   "params": {
+    "psrr_lf_db": 65,
+    "psrr_1mhz_db": 10,
+    "rolloff_start_khz": 10
+   },
+   "applies_when": "判断LDO能否抑制前级开关电源纹波",
+   "not_applies_when": "MHz级噪声需靠磁珠/LC与就近去耦，不能指望LDO",
+   "verify": {
+    "method": "manual",
+    "level": "C"
+   },
+   "conflicts": "增加LC/磁珠级会增加成本与压降，需与噪声指标权衡"
+  },
+  {
+   "id": "B-026",
+   "hs": [
+    "HS-4-068"
+   ],
+   "topic": "dcdc",
+   "title": "输出纹波由ESR与容值共同决定",
+   "statement": "ΔVOUT=ΔiL×[ESR+1/(8fC)]；算例19.6mV中19mV（97%）来自ESR，容量超过一定值后加电容几乎无效。",
+   "params": {
+    "formula": "dVOUT=diL*(ESR+1/(8*f*C))",
+    "dvout_mv": 19.6,
+    "esr_component_mv": 19,
+    "esr_share_pct": 97
+   },
+   "applies_when": "DC/DC 输出滤波电容与纹波预算",
+   "not_applies_when": "ESR主导不成立时（超大容量、超低ESR）需重算容值项",
+   "verify": {
+    "method": "manual",
+    "level": "C"
+   },
+   "conflicts": "加大容值无效时应换低ESR型号或改多颗并联"
+  },
+  {
+   "id": "B-027",
+   "hs": [
+    "HS-4-044",
+    "HS-4-045"
+   ],
+   "topic": "dcdc",
+   "title": "纹波1%、噪声3%~5%，以5MHz分界",
+   "statement": "电源指标：纹波≤电源电压的1%，噪声3%~5%；两者以5MHz为界，纹波按20MHz带宽测、噪声按全带宽测。",
+   "params": {
+    "ripple_pct": 1,
+    "noise_pct_min": 3,
+    "noise_pct_max": 5,
+    "split_freq_mhz": 5,
+    "measure_bw_mhz": 20
+   },
+   "applies_when": "开关电源输出质量验收与示波器测量设置",
+   "not_applies_when": "模拟小信号供电轨常需更严指标，按器件手册另定",
+   "verify": {
+    "method": "api",
+    "level": "B"
+   },
+   "conflicts": "指标收紧需增大L/C或加后级LC，牺牲面积与成本"
+  },
+  {
+   "id": "B-028",
+   "hs": [
+    "HS-4-064"
+   ],
+   "topic": "dcdc",
+   "title": "采样电阻上限由检测电压定",
+   "statement": "RSENSE < 0.15V/ITOT(PEAK)；本例按峰值算得85mΩ上限，实际取65mΩ以留裕量。",
+   "params": {
+    "formula": "RSENSE<0.15/ITOT_PEAK",
+    "v_sense_max_v": 0.15,
+    "rsense_limit_mohm": 85,
+    "rsense_used_mohm": 65
+   },
+   "applies_when": "带电流检测的DC/DC或多相模块的采样电阻选型",
+   "not_applies_when": "无电流检测拓扑不需要采样电阻",
+   "verify": {
+    "method": "geometry",
+    "level": "C"
+   },
+   "conflicts": "阻值取小可降损耗但检测信号变小，需与噪声/精度权衡"
+  },
+  {
+   "id": "B-029",
+   "hs": [
+    "HS-4-038"
+   ],
+   "topic": "dcdc",
+   "title": "栅极过缓导致共导，串阻降到22Ω",
+   "statement": "下管栅极驱动过缓会使上下管同时导通，3.3V对地低阻直通；栅极串阻由51Ω改为22Ω解决。",
+   "params": {
+    "rg_before_ohm": 51,
+    "rg_after_ohm": 22
+   },
+   "applies_when": "同步整流半桥的栅极驱动边沿与串阻取值",
+   "not_applies_when": "串阻不能无限减小，需与栅极振荡（走线电感）折中",
+   "verify": {
+    "method": "manual",
+    "level": "C"
+   },
+   "conflicts": "减小串阻会加剧栅极振铃，需同时缩短加粗栅极走线"
+  },
+  {
+   "id": "B-030",
+   "hs": [
+    "HS-4-016"
+   ],
+   "topic": "layout_power",
+   "title": "SENSE走线避开同层与相邻层高速线",
+   "statement": "SENSE/反馈走线必须避开同层及相邻层的高速线；案例中相邻层平行走线使VOUT噪声达190mV，超过10%限值。",
+   "params": {
+    "noise_mv": 190,
+    "limit_pct": 10,
+    "adjacent_layer_parallel": 0
+   },
+   "applies_when": "LDO/DC-DC 的SENSE或反馈高阻小信号走线布线",
+   "not_applies_when": "不跨越高速区域且走线极短时可放宽，但仍不得与SW节点并行",
+   "verify": {
+    "method": "drc",
+    "level": "B"
+   },
+   "conflicts": "SENSE消掉走线压降误差却引入高阻小信号线，抗扰成本上升，<5A尽量不用"
+  },
+  {
+   "id": "B-031",
+   "hs": [
+    "HS-4-061"
+   ],
+   "topic": "layout_power",
+   "title": "输入电容按离VIN由近到远排布",
+   "statement": "输入电容离VIN由近到远排：C4(0.1µF)最贴脚 → C3(10µF) → C2(100nF) → C1(1µF)最外，原理图按PCB顺序画；INTVCC外部就近放并优先贴脚。",
+   "params": {
+    "c_nearest_uf": 0.1,
+    "c_mid_uf": 10,
+    "c_mid2_uf": 0.1,
+    "c_farthest_uf": 1,
+    "schematic_matches_layout": 1
+   },
+   "applies_when": "DC/DC 输入旁路电容的摆放与原理图排序",
+   "not_applies_when": "LDO的电容顺序与反馈取样点本技能未明示，此处为类推不适用",
+   "verify": {
+    "method": "geometry",
+    "level": "C"
+   },
+   "conflicts": "多颗电容占位与VIN引脚空间冲突时，优先保证最小高频电容贴脚"
+  },
+  {
+   "id": "B-032",
+   "hs": [
+    "HS-4-007"
+   ],
+   "topic": "layout_power",
+   "title": "热焊盘须打多孔到内层地平面",
+   "statement": "腹部热焊盘连GND并打多个过孔到内层GND平面（图例9孔）；只连表层铺铜无散热效果。",
+   "params": {
+    "thermal_via_count": 9,
+    "to_inner_gnd_plane": 1
+   },
+   "applies_when": "LDO/功率器件腹部散热焊盘的地连接与散热设计",
+   "not_applies_when": "无腹部热焊盘的小信号封装不适用",
+   "verify": {
+    "method": "geometry",
+    "level": "C"
+   },
+   "conflicts": "过孔过多影响焊接与回流，需按工艺给阻焊分隔或花焊盘"
+  },
+  {
+   "id": "C-001",
+   "hs": [
+    "HS-6-041"
+   ],
+   "topic": "clock",
+   "title": "同驱动器多输出等长与等负载",
+   "statement": "同一时钟驱动器各输出等长（±100mil 内）、同层、同过孔数、同负载；每 1pF 负载差带来约 50ps 相对延时，要做到偏斜 <100ps，各路负载差必须 <2pF（走线差 1in=140ps 已超标）。",
+   "params": {
+    "ps_per_pf": 50,
+    "skew_target_ps": 100,
+    "max_load_delta_pf": 2,
+    "length_tol_mil": 100,
+    "outer_ps_per_inch": 140
+   },
+   "applies_when": "一片驱动器供多个同步器件（时钟分配）",
+   "not_applies_when": "各输出负载本质不同且无法均衡时，需仿真确认",
+   "verify": {
+    "method": "geometry",
+    "level": "B"
+   },
+   "conflicts": "不要为某一路单独加测试点或串阻，否则该路负载差超标"
+  },
+  {
+   "id": "C-002",
+   "hs": [
+    "HS-6-040"
+   ],
+   "topic": "clock",
+   "title": "一驱多按引脚电容累加核算",
+   "statement": "一驱多按引脚电容累加判据 Σ(各负载 Cin) + 走线与过孔寄生 ≤ 该频率档 CL：CL=30pF 档只能用到 <100MHz（CMOS 时钟脚 7pF 可带 4 个），CL=10pF 档用于 100~133MHz（PHY 时钟脚 30pF 只能带 1 个）。",
+   "params": {
+    "cl_low_pf": 30,
+    "cl_low_max_mhz": 100,
+    "cl_high_pf": 10,
+    "cl_high_min_mhz": 100,
+    "cl_high_max_mhz": 133,
+    "cmos_pin_pf": 7,
+    "phy_pin_pf": 30
+   },
+   "applies_when": "选择时钟缓冲器与扇出个数",
+   "not_applies_when": "DDR 时钟对（按每对带 3 片 8 位 DDR2 另算）",
+   "verify": {
+    "method": "api",
+    "level": "B"
+   },
+   "conflicts": "不能按负载个数数，必须按引脚电容累加"
+  },
+  {
+   "id": "C-003",
+   "hs": [
+    "HS-6-044"
+   ],
+   "topic": "clock",
+   "title": "片内与片间输出偏斜上限",
+   "statement": "片内输出间偏斜 max 200ps，片间偏斜 max 700ps；能用一片供所有同步器件就不要分两片，分片等于用布局方便换 0.7ns 余量。",
+   "params": {
+    "intra_device_skew_ps": 200,
+    "inter_device_skew_ps": 700
+   },
+   "applies_when": "同步器件共用时钟时的驱动器选型与分片决策",
+   "not_applies_when": "异步接口或无同步采样要求的时钟",
+   "verify": {
+    "method": "manual",
+    "level": "C"
+   },
+   "conflicts": "分片布局方便但片间偏斜 700ps 全部从时序余量里扣"
+  },
+  {
+   "id": "C-004",
+   "hs": [
+    "HS-6-043"
+   ],
+   "topic": "clock",
+   "title": "驱动器占空比与双沿位周期",
+   "statement": "时钟驱动器 <50MHz 占空比 45~55%，>50MHz 为 40~60%；双沿采样位周期取 Tcycle×0.40（100MHz 按 4ns，不是 5ns），<50MHz 取 Tcycle×45%。",
+   "params": {
+    "duty_low_mhz_pct_min": 45,
+    "duty_low_mhz_pct_max": 55,
+    "duty_high_mhz_pct_min": 40,
+    "duty_high_mhz_pct_max": 60,
+    "bit_period_factor_high": 0.4,
+    "bit_period_factor_low": 0.45,
+    "example_100mhz_bit_ns": 4
+   },
+   "applies_when": "双沿采样接口（DDR 类）的时序预算",
+   "not_applies_when": "单沿采样接口按整周期算",
+   "verify": {
+    "method": "manual",
+    "level": "C"
+   },
+   "conflicts": "按 Tcycle/2 算会凭空多出 0.5~1ns 余量，实测误码"
+  },
+  {
+   "id": "C-005",
+   "hs": [
+    "HS-6-018"
+   ],
+   "topic": "crystal",
+   "title": "负载电容 CL 与两颗补偿电容计算",
+   "statement": "两端对称时 Ce = 2×CL − (Cs + Ci)；算例 CL=20pF、走线电容 2.8pF、引脚电容 6pF → 每颗应放 31.2pF；原设计放 10pF 实得 CL=9.4pF（要求值的 47%），频率偏高、时钟走快，改 33pF 恢复。",
+   "params": {
+    "cl_pf": 20,
+    "cs_pf": 2.8,
+    "ci_pf": 6,
+    "ce_required_pf": 31.2,
+    "ce_wrong_pf": 10,
+    "cl_actual_pf": 9.4,
+    "actual_vs_required_pct": 47,
+    "ce_fixed_pf": 33
+   },
+   "applies_when": "无源晶体 + 外部振荡电路（含芯片内置振荡器）",
+   "not_applies_when": "有源晶振（自带振荡电路，不需外接 CL 电容）",
+   "verify": {
+    "method": "manual",
+    "level": "C"
+   },
+   "conflicts": "CL 偏小→频率偏高（现场无法纠正）；偏大→偏慢。宁可略偏大，不要偏小"
+  },
+  {
+   "id": "C-006",
+   "hs": [
+    "HS-6-022"
+   ],
+   "topic": "crystal",
+   "title": "时钟精度 ppm 预算逐项相加",
+   "statement": "时钟精度 = 晶体精度 + 负载电容失配 + 芯片内部电容，必须逐项相加：全温区 ±50ppm、室温 ±10ppm@25℃±3℃、老化 ±1ppm/年（10 年累计约 ±10ppm），不能只看标称 ±50ppm。",
+   "params": {
+    "ppm_total": 50,
+    "ppm_room_25c": 10,
+    "ppm_aging_per_year": 1,
+    "ppm_aging_10y": 10,
+    "temp_range_c_min": -20,
+    "temp_range_c_max": 70
+   },
+   "applies_when": "通信/时钟同步类接口的晶振选型与频偏分析",
+   "not_applies_when": "PLL 倍频不会改善精度（50ppm 倍频后仍是 50ppm），需 TCXO/OCXO 或锁外部参考",
+   "verify": {
+    "method": "manual",
+    "level": "C"
+   },
+   "conflicts": "只换晶体等于只改一项预算，可能完全无效"
+  },
+  {
+   "id": "C-007",
+   "hs": [
+    "HS-6-034"
+   ],
+   "topic": "crystal",
+   "title": "晶振启动时间进复位预算",
+   "statement": "SPXO 启动时间 max 10ms，TCXO 启动时间 max 2ms；启动时间必须小于复位有效时间，否则 CPU 在时钟未稳时取指。",
+   "params": {
+    "spxo_startup_ms": 10,
+    "tcxo_startup_ms": 2
+   },
+   "applies_when": "选择 SPXO/TCXO 并核算上电过程",
+   "not_applies_when": "无源晶体（起振时间由振荡电路与 CL 决定，规则库未给数值）",
+   "verify": {
+    "method": "manual",
+    "level": "C"
+   },
+   "conflicts": "TCXO 启动快但成本高；机房常温场景 SPXO 足够"
+  },
+  {
+   "id": "C-008",
+   "hs": [
+    "HS-6-029"
+   ],
+   "topic": "reset",
+   "title": "复位有效时间覆盖启动与锁相",
+   "statement": "复位有效时间必须 > 晶振启动时间 + PLL 锁定时间；SPXO 启动按 max 10ms 计，复位释放早于时钟稳定表现为偶发不启动，与晶振损坏难区分。",
+   "params": {
+    "spxo_startup_ms": 10,
+    "reset_valid_gt_startup_plus_lock": true
+   },
+   "applies_when": "含 PLL 的时钟树与复位链路核算",
+   "not_applies_when": "复位由专用复位芯片保证且脉宽已大于启动+锁定时，只需核算一次",
+   "verify": {
+    "method": "manual",
+    "level": "C"
+   },
+   "conflicts": "为缩短启动时间而减小复位脉宽，会引入偶发不启动"
+  },
+  {
+   "id": "C-009",
+   "hs": [
+    "HS-6-003"
+   ],
+   "topic": "reset",
+   "title": "RC 复位延时 t=2.2RC",
+   "statement": "RC 复位延时按 t = 2.2RC 计：100Ω + 10µF 得 2.2ms，这是边沿被拉缓到 VIH 的额外延时（缓冲器自身几 ns 可忽略）；若复位沿还要锁存配置，宁可去掉电容也不能牺牲边沿，复位线上不挂滤波电容。",
+   "params": {
+    "r_ohm": 100,
+    "c_uf": 10,
+    "rc_factor": 2.2,
+    "delay_ms": 2.2
+   },
+   "applies_when": "复位线加 RC 滤背板毛刺或被复位沿采样配置脚",
+   "not_applies_when": "纯延时型上电复位（无沿质量要求）",
+   "verify": {
+    "method": "geometry",
+    "level": "C"
+   },
+   "conflicts": "RC 滤毛刺的代价是释放沿变缓，复位沿参与锁存配置时必须删电容"
+  },
+  {
+   "id": "C-010",
+   "hs": [
+    "HS-6-004"
+   ],
+   "topic": "reset",
+   "title": "多负载/跨板复位必须加驱动器",
+   "statement": "一条复位线带 ≥3 个器件、或跨板/跨背板、或长度超过数英寸时必须加驱动器并核算边沿：RST_ALL 经背板用 74LVC125 缓冲 + 100Ω 串阻，串阻放驱动器输出侧并紧贴输出脚。",
+   "params": {
+    "min_load_devices": 3,
+    "series_r_ohm": 100,
+    "series_r_at_driver_output": true
+   },
+   "applies_when": "复位线多负载或跨板/跨背板",
+   "not_applies_when": "板内点对点、短距离复位",
+   "verify": {
+    "method": "geometry",
+    "level": "B"
+   },
+   "conflicts": "热插拔单板必须有专用复位，不能与主控共用一条"
+  },
+  {
+   "id": "C-011",
+   "hs": [
+    "HS-6-010"
+   ],
+   "topic": "reset",
+   "title": "复位芯片脉宽与触发阈值",
+   "statement": "ADM706 模板：RESET# 脉宽 typ 200ms / min 160ms（被复位器件要求 >160ms 则该型号不能选）；Vcc<4.65V 或 MR# 上 <0.8V 持续 ≥150ns 即输出低脉冲；同一系列 Vcc 监测阈值 R/S/T = 2.63V/2.93V/3.08V。",
+   "params": {
+    "reset_pulse_ms_typ": 200,
+    "reset_pulse_ms_min": 160,
+    "vcc_trigger_v": 4.65,
+    "mr_trigger_v": 0.8,
+    "mr_trigger_hold_ns": 150,
+    "threshold_r_v": 2.63,
+    "threshold_s_v": 2.93,
+    "threshold_t_v": 3.08
+   },
+   "applies_when": "选用专用复位监控芯片",
+   "not_applies_when": "由 FPGA/CPLD 产生复位且已核算脉宽",
+   "verify": {
+    "method": "manual",
+    "level": "C"
+   },
+   "conflicts": "3.3V 轨用 2.63V 型号会在 2.9V 就放开复位，阈值必须高于下游最低工作电压"
+  },
+  {
+   "id": "C-012",
+   "hs": [
+    "HS-6-012"
+   ],
+   "topic": "reset",
+   "title": "看门狗喂狗周期与脉宽",
+   "statement": "ADM706 溢出周期 tWD typ 1.6s / min 1s，故每 1s 至少喂一次；喂狗必须有可识别电平变化、脉宽 >50ns、频率低于 10MHz；喂狗代码放主循环不放中断；喂狗周期取 tWD(min) 的 1/2~1/3 为宜。",
+   "params": {
+    "twd_s_typ": 1.6,
+    "twd_s_min": 1,
+    "feed_interval_s": 1,
+    "pulse_ns_min": 50,
+    "freq_mhz_max": 10,
+    "interval_divisor_min": 2,
+    "interval_divisor_max": 3
+   },
+   "applies_when": "带看门狗的产品，且引导时间 + 余量 < tWD(min)=1s",
+   "not_applies_when": "引导时间超过 tWD(min) 时须先屏蔽/延迟看门狗（可 CPLD 代喂）",
+   "verify": {
+    "method": "manual",
+    "level": "C"
+   },
+   "conflicts": "喂狗越频繁越安全但易误复位；喂狗线与模拟/大摆幅信号并行会被串扰误判"
+  },
+  {
+   "id": "C-013",
+   "hs": [
+    "HS-8-121"
+   ],
+   "topic": "jtag_boundary_scan",
+   "title": "JTAG 四信号上下拉取值",
+   "statement": "TCK 1kΩ 下拉（链上器件多可减小，不低于 220Ω）、TMS 4.7kΩ 上拉（不低于 0.5kΩ）、TDI 4.7kΩ 上拉且靠近输入端、TRST 1kΩ 下拉（不低于 220Ω）；TDO 不需上下拉。",
+   "params": {
+    "tck_ohm": 1000,
+    "tck_min_ohm": 220,
+    "tms_ohm": 4700,
+    "tms_min_ohm": 500,
+    "tdi_ohm": 4700,
+    "trst_ohm": 1000,
+    "trst_min_ohm": 220,
+    "tdo_pull": 0
+   },
+   "applies_when": "板上 JTAG 链的上下拉设计与评审",
+   "not_applies_when": "器件内部已集成上下拉时可不外加",
+   "verify": {
+    "method": "drc",
+    "level": "A"
+   },
+   "conflicts": "缺 TMS 上拉会导致正常运行时误进测试态"
+  },
+  {
+   "id": "C-014",
+   "hs": [
+    "HS-8-033"
+   ],
+   "topic": "jtag_boundary_scan",
+   "title": "长 JTAG 链回沟与 TCK 缓冲",
+   "statement": "12 器件菊花链 + 单端多点 + 源端 33Ω 时回沟落在 2V 阈值会误触发；改法①TCK 接收端阻容并联 51Ω+220pF，②用 74LVC244 把 1 路 TCK 分成 4 路。",
+   "params": {
+    "devices_in_chain": 12,
+    "source_series_r_ohm": 33,
+    "tck_term_ohm": 51,
+    "tck_term_pf": 220,
+    "tck_fanout": 4,
+    "glitch_threshold_v": 2
+   },
+   "applies_when": "JTAG/边界扫描链器件数多、走线长",
+   "not_applies_when": "短链点对点（2~3 器件）通常无需端接",
+   "verify": {
+    "method": "drc",
+    "level": "B"
+   },
+   "conflicts": "末端阻容会降低边沿速率，需与 TCK 最高频率一起核算"
+  },
+  {
+   "id": "C-015",
+   "hs": [
+    "HS-8-123"
+   ],
+   "topic": "jtag_boundary_scan",
+   "title": "TDO-TDI 间串 0Ω 便于断链",
+   "statement": "相邻器件 TDO-TDI 之间串 0Ω；怀疑某段故障时断开该电阻，用飞线把第 1 个 TDO 接到第 3 个 TDI 即可定位到中间器件。",
+   "params": {
+    "series_r_ohm": 0,
+    "per_device_link": 1
+   },
+   "applies_when": "多器件 JTAG 链的调试性设计",
+   "not_applies_when": "单器件链",
+   "verify": {
+    "method": "drc",
+    "level": "A"
+   },
+   "conflicts": "串 0Ω 会增加串联寄生，高速长链需评估"
+  },
+  {
+   "id": "C-016",
+   "hs": [
+    "HS-8-072"
+   ],
+   "topic": "emc",
+   "title": "20H 电源层内缩",
+   "statement": "电源层相对地层内缩 20×H（H 为电源层到最近地层的介质厚），约 70% 电场能量被限制在板内，内缩越多越好。",
+   "params": {
+    "inset_h": 20,
+    "field_containment_pct": 70
+   },
+   "applies_when": "有独立电源平面与地平面的多层板",
+   "not_applies_when": "两层板或电源与地同层（此规则量纲不适用）",
+   "verify": {
+    "method": "drc",
+    "level": "A"
+   },
+   "conflicts": "内缩会损失板边布线与铜皮面积，布局阶段就要预留"
+  },
+  {
+   "id": "C-017",
+   "hs": [
+    "HS-8-073"
+   ],
+   "topic": "emc",
+   "title": "3H 板边与平面边缘距离",
+   "statement": "长距离平行走线之间、信号线到参考平面边缘的距离 ≥3H（H 为介质厚），用于抑制边沿辐射。",
+   "params": {
+    "edge_h": 3
+   },
+   "applies_when": "走线靠近板边或参考平面断口",
+   "not_applies_when": "3W（信号对信号，量纲是线宽）不能替代本规则，两者可同时约束",
+   "verify": {
+    "method": "drc",
+    "level": "A"
+   },
+   "conflicts": "与 20H、电笼同属板边留白要求，共同挤压布线面积"
+  },
+  {
+   "id": "C-018",
+   "hs": [
+    "HS-8-044"
+   ],
+   "topic": "emc",
+   "title": "3W 线间距抑制串扰",
+   "statement": "两信号中心距 ≥3 倍线宽（3W），互容/互感耦合约减少 70%；对相邻层交叉走线同样有效。",
+   "params": {
+    "pitch_w": 3,
+    "coupling_reduction_pct": 70
+   },
+   "applies_when": "长距离平行走线、相邻层平行走线",
+   "not_applies_when": "差分对内（对内要求小间距、等长等距）",
+   "verify": {
+    "method": "drc",
+    "level": "A"
+   },
+   "conflicts": "布线密度受限，面板接口/时钟/差分优先满足"
+  },
+  {
+   "id": "C-019",
+   "hs": [
+    "HS-8-074"
+   ],
+   "topic": "emc",
+   "title": "法拉第电笼尺寸",
+   "statement": "板边每 100~200mil 一个接内地平面的地孔；表层 200~400mil 宽地线串联；信号层 20~40mil 地线连；信号线不得走出电笼；不建议连成环路（环天线）。",
+   "params": {
+    "edge_via_pitch_mil_min": 100,
+    "edge_via_pitch_mil_max": 200,
+    "surface_gnd_width_mil_min": 200,
+    "surface_gnd_width_mil_max": 400,
+    "inner_gnd_width_mil_min": 20,
+    "inner_gnd_width_mil_max": 40,
+    "closed_loop_allowed": false
+   },
+   "applies_when": "高速板板边辐射抑制",
+   "not_applies_when": "低速板或结构已完全屏蔽的单板",
+   "verify": {
+    "method": "drc",
+    "level": "B"
+   },
+   "conflicts": "电笼占用板边面积，需与布线通道一起预留"
+  },
+  {
+   "id": "C-020",
+   "hs": [
+    "HS-8-091"
+   ],
+   "topic": "esd",
+   "title": "ESD 器件分级顺序",
+   "statement": "从接口往里依次为气体放电管 → 压敏电阻 → TVS：通流最强的放电管放最前端，响应最快的 TVS 最靠近被保护器件；器件顺序即物理顺序，不可颠倒。",
+   "params": {
+    "stage_count": 3,
+    "tvs_nearest_dut": true,
+    "gdt_at_connector": true
+   },
+   "applies_when": "对外接口需要多级 ESD 防护",
+   "not_applies_when": "仅单级 TVS 防护（只需满足就近原则）",
+   "verify": {
+    "method": "geometry",
+    "level": "B"
+   },
+   "conflicts": "高速信号上一般不用压敏电阻（Cj 太大），只用低容 TVS"
+  },
+  {
+   "id": "C-021",
+   "hs": [
+    "HS-8-092"
+   ],
+   "topic": "esd",
+   "title": "TVS 选型四参数",
+   "statement": "百兆网口示例 SLVU2.8-4：VRWM 需高于信号正常最大电平（100BASE-TX 差分摆幅最高 1.05V → 2.8V 够用），反向漏电流 1µA，Ipp 按测试标准取 24A，Cj=5pF、VC=5.5V；每对差分用两只 TVS 实现正、负过压保护。",
+   "params": {
+    "signal_max_v": 1.05,
+    "vrwm_v": 2.8,
+    "ir_ua": 1,
+    "ipp_a": 24,
+    "cj_pf": 5,
+    "vc_v": 5.5,
+    "tvs_per_diff_pair": 2
+   },
+   "applies_when": "高速差分接口（网口/USB）的 TVS 选型",
+   "not_applies_when": "电源口或低速信号（Cj 约束可放宽，Ipp 需按标准重算）",
+   "verify": {
+    "method": "drc",
+    "level": "A"
+   },
+   "conflicts": "Cj 越大越影响眼图，防护等级与边沿速率需权衡"
+  },
+  {
+   "id": "C-022",
+   "hs": [
+    "HS-8-094"
+   ],
+   "topic": "esd",
+   "title": "高低压爬电距离 1.4mm",
+   "statement": "高压（±48V/50V 及 -48V 返回路径 HV_GND 等）与低压（含 GND）之间 ≥1.4mm，相邻层之间同样要求；层间距远小于 1.4mm 时高压层下方对应平面要挖空；禁止在单板上把 GND 与 HV_GND 连成一个地。",
+   "params": {
+    "creepage_mm": 1.4,
+    "gnd_hv_gnd_merge_allowed": false,
+    "interlayer_applies": true
+   },
+   "applies_when": "含 -48V/±48V 高压电路的单板",
+   "not_applies_when": "全低压单板（无高压网络）",
+   "verify": {
+    "method": "drc",
+    "level": "A"
+   },
+   "conflicts": "HV_GND 需单独网络单独铺铜，仅经机框连接，占用布线资源"
+  },
+  {
+   "id": "C-023",
+   "hs": [
+    "HS-8-097"
+   ],
+   "topic": "interface_protection",
+   "title": "网口 Bob Smith 与 PGND 间距",
+   "statement": "Bob Smith 电路 = 75Ω + 高压电容接 PGND，一口一套不可合并；GND 与 PGND 之间 ≥100mil 并用高耐压电容桥接；变压器初/次级绝缘耐压示例 PULSE H1200=1500V，变压器与 RJ45 越近越好。",
+   "params": {
+    "bob_smith_ohm": 75,
+    "gnd_pgnd_mil": 100,
+    "isolation_v": 1500,
+    "bob_smith_set_per_port": 1
+   },
+   "applies_when": "带 RJ45/网口的单板",
+   "not_applies_when": "无变压器隔离接口的板卡",
+   "verify": {
+    "method": "drc",
+    "level": "A"
+   },
+   "conflicts": "Bob Smith 属高压电路，须远离 LED 等低压信号线"
+  },
+  {
+   "id": "C-024",
+   "hs": [
+    "HS-8-096"
+   ],
+   "topic": "interface_protection",
+   "title": "面板按键防护三件套",
+   "statement": "按键防护：①气体放电管等 ESD 器件；②靠近面板处放耐高压电容（如 2000V/1000pF）；③与按键相连的器件端放 330Ω 串联电阻。",
+   "params": {
+    "cap_rating_v": 2000,
+    "cap_pf": 1000,
+    "series_r_ohm": 330
+   },
+   "applies_when": "用户面板按键/复位按钮等可触摸接口",
+   "not_applies_when": "板内不透出面板的按键",
+   "verify": {
+    "method": "drc",
+    "level": "A"
+   },
+   "conflicts": "330Ω 串阻与上拉/下拉共同决定电平，需复核门限"
+  },
+  {
+   "id": "C-025",
+   "hs": [
+    "HS-8-085"
+   ],
+   "topic": "interface_protection",
+   "title": "面板接口过孔与回流过孔",
+   "statement": "尽量减少用户面板接口信号线的过孔（层数最少），每换层在 50mil 内加同属性回流过孔；接口 3 圈内不放开关节点/功率级；必须跨分割时用桥接器件且回流与桥重合。",
+   "params": {
+    "return_via_mil": 50,
+    "keepout_rings": 3,
+    "panel_via_minimize": true
+   },
+   "applies_when": "信号线出面板或有电缆出板的接口",
+   "not_applies_when": "纯板内互连网络（可按普通规则布线）",
+   "verify": {
+    "method": "geometry",
+    "level": "B"
+   },
+   "conflicts": "少过孔与布线密度冲突，面板接口优先满足前者"
+  },
+  {
+   "id": "C-026",
+   "hs": [
+    "HS-4-009"
+   ],
+   "topic": "thermal",
+   "title": "结温估算算例与双极限条件",
+   "statement": "结温按 Tj = TA + PTOT×Rθ(JA) 算：PD=0.5A×(3.45−1.8)=0.825W、PS=15mA×3.45V=0.05W、PTOT=0.875W、Tj=50+0.875×28=74.5℃ < 125℃；VIN(max) 与 IOUT(max) 必须同时成立。",
+   "params": {
+    "pd_w": 0.825,
+    "ps_w": 0.05,
+    "ptot_w": 0.875,
+    "ta_c": 50,
+    "rth_ja_c_per_w": 28,
+    "tj_c": 74.5,
+    "tj_max_c": 125
+   },
+   "applies_when": "LDO/线性稳压与功率器件的热核算",
+   "not_applies_when": "只给 Rθ(JC) 时需先换算 Rθ(JA)=Rθ(JC)+Rθ(CA)",
+   "verify": {
+    "method": "manual",
+    "level": "C"
+   },
+   "conflicts": "结温只能算不能测，实测只能测壳温核对"
+  },
+  {
+   "id": "C-027",
+   "hs": [
+    "HS-4-007"
+   ],
+   "topic": "thermal",
+   "title": "热焊盘过孔数量",
+   "statement": "热焊盘连 GND 网络，并在焊盘上打多个过孔到内层 GND 平面（示例 9 个）；只连表层 GND、不打过孔等于无散热效果。",
+   "params": {
+    "gnd_vias_min": 9
+   },
+   "applies_when": "功率器件散热焊盘（QFN/DPAK 等）布局",
+   "not_applies_when": "无热焊盘的信号器件",
+   "verify": {
+    "method": "geometry",
+    "level": "B"
+   },
+   "conflicts": "焊盘内多过孔易漏锡，需与工艺确认塞孔/开窗"
+  },
+  {
+   "id": "C-028",
+   "hs": [
+    "HS-2-018"
+   ],
+   "topic": "thermal",
+   "title": "Y5V 电容温度降额",
+   "statement": "Y5V 电容 85℃ 时有效容量只剩 40% 以下：22µF/10V 在 5V 偏压下仅 4.4µF、10V 偏压下仅 2.2µF；直流偏压叠加高温会进一步塌陷，必须远离热源并按实际偏压核容值。",
+   "params": {
+    "retention_pct_at_85c": 40,
+    "cap_uf_nominal": 22,
+    "cap_uf_at_5v": 4.4,
+    "cap_uf_at_10v": 2.2,
+    "temp_c": 85
+   },
+   "applies_when": "去耦/滤波选用 Y5V 类高容 MLCC",
+   "not_applies_when": "X7R/C0G 等温度稳定介质（降额幅度不同，规则库未给本算例）",
+   "verify": {
+    "method": "manual",
+    "level": "C"
+   },
+   "conflicts": "换代介质可保容值但成本/体积上升"
+  },
+  {
+   "id": "C-029",
+   "hs": [
+    "HS-8-013"
+   ],
+   "topic": "manufacturability",
+   "title": "板厚与层数对应关系",
+   "statement": "≤14 层常用板厚 1.6mm，≥16 层需 2mm 以上；受导轨限制时只能削边（层数与厚度不变），削边区不得有信号线。",
+   "params": {
+    "layers_max_for_1p6mm": 14,
+    "thickness_mm_common": 1.6,
+    "layers_min_for_2mm": 16
+   },
+   "applies_when": "插入式板卡或受导轨/机框限制的单板",
+   "not_applies_when": "无结构限制的自由安装单板（厚度按阻抗与成本定）",
+   "verify": {
+    "method": "manual",
+    "level": "C"
+   },
+   "conflicts": "削边保结构尺寸但牺牲布线面积，布局阶段须当死区处理"
+  },
+  {
+   "id": "C-030",
+   "hs": [
+    "HS-4-076"
+   ],
+   "topic": "manufacturability",
+   "title": "保险管电流/电压降额与 I²t",
+   "statement": "额定电流基于 25℃，按 75% 使用（I额=Imax/75%），65℃ 时资料值只剩 80% → 再降至 60%（算例 7/(0.75×0.8)=11.7A）；额定电压按 IEC 无需降额、按 UL 降 80%（48/0.8=60V），不要过度降额；I²t 取正常最大脉冲的 3~5 倍（0.09A²s → 0.45A²s）。",
+   "params": {
+    "current_derating_pct": 75,
+    "temp_derating_pct": 80,
+    "combined_derating_pct": 60,
+    "ul_voltage_derating_pct": 80,
+    "i2t_factor_min": 3,
+    "i2t_factor_max": 5,
+    "example_current_a": 11.7,
+    "example_voltage_v": 60,
+    "example_i2t_a2s": 0.45
+   },
+   "applies_when": "板级保险管选型（含 -48V 通信板）",
+   "not_applies_when": "自恢复保险丝/PTC（降额曲线不同，规则库未给）",
+   "verify": {
+    "method": "manual",
+    "level": "C"
+   },
+   "conflicts": "双降额会显著抬高规格与体积，过度降额不经济"
+  },
+  {
+   "id": "C-031",
+   "hs": [
+    "HS-8-125"
+   ],
+   "topic": "testability",
+   "title": "边界扫描+ICT 覆盖率目标",
+   "statement": "详细设计阶段就评估边界扫描 + ICT 对单板信号的覆盖率，完成后导出覆盖率表，找出无法加测试孔的信号并判断能否被边界扫描覆盖；复杂单板整体覆盖率 ≥90%，需测过孔加 ICT 测试属性。",
+   "params": {
+    "coverage_pct_min": 90,
+    "ict_test_attribute_required": true
+   },
+   "applies_when": "复杂单板（器件多、密度高）的可测性设计",
+   "not_applies_when": "新板前几版一般没有 ICT 夹具，只能靠边界扫描 + 测试点",
+   "verify": {
+    "method": "manual",
+    "level": "D"
+   },
+   "conflicts": "覆盖率越高夹具越贵、周期越长；ICT 随转产再上"
+  },
+  {
+   "id": "C-032",
+   "hs": [
+    "HS-8-126"
+   ],
+   "topic": "testability",
+   "title": "测试点可达与就近地孔",
+   "statement": "所有关键信号都要有测试点且能被探头碰到（不能被散热片、高电源模块覆盖）；每个测试点附近配地孔供探头就近接地；BGA 上\"可不连\"的控制信号在时序测试时可能是关键，建议所有信号都扇出留点。",
+   "params": {
+    "gnd_via_per_testpoint_min": 1,
+    "bga_all_signals_fanout": true,
+    "testpoint_uncovered": true
+   },
+   "applies_when": "设计验证阶段需要测信号完整性/时序的单板",
+   "not_applies_when": "量产板且已有专用夹具覆盖时可按夹具设计",
+   "verify": {
+    "method": "geometry",
+    "level": "B"
+   },
+   "conflicts": "测试点与散热片、高电源模块占地冲突，需在布局阶段预留"
+  },
+  {
+   "id": "C-033",
+   "hs": [
+    "HS-7-056"
+   ],
+   "topic": "memory_ddr",
+   "title": "DDR2 数据组等长与分组",
+   "statement": "数据按 MDQS/MDQS#[n] + MDQ[7:0] + MDM 切成 9 组，组内 20mil、组间 500mil；组内必须同层、过孔数相同、以完整地平面为参考（20mil ≈ 3ps）。",
+   "params": {
+    "group_count": 9,
+    "intra_group_mil": 20,
+    "inter_group_mil": 500,
+    "same_via_count": true,
+    "ps_per_20mil": 3
+   },
+   "applies_when": "DDR2 8 位/16 位颗粒或 DIMM 的数据组布线",
+   "not_applies_when": "DDR3/DDR4（本技能未覆盖，含写均衡与 fly-by）",
+   "verify": {
+    "method": "geometry",
+    "level": "B"
+   },
+   "conflicts": "为压 20mil 绕到跨分割得不偿失，优先保证参考平面完整与过孔数一致"
+  },
+  {
+   "id": "C-034",
+   "hs": [
+    "HS-7-057"
+   ],
+   "topic": "memory_ddr",
+   "title": "数据组线间距与 DQS 对内等长",
+   "statement": "数据组组内间距>=10mil、跨组>=25mil、差分对内等长<=10mil。",
+   "params": {
+    "intra_group_spacing_mil": 10,
+    "inter_group_spacing_mil": 25,
+    "diff_intra_len_mil": 10
+   },
+   "applies_when": "DDR2 数据组与差分 DQS 布线",
+   "not_applies_when": "单端 DQS 方案（EMR 第 10 位=1 时无 DQS# 对内要求）",
+   "verify": {
+    "method": "geometry",
+    "level": "B"
+   },
+   "conflicts": "25mil 间距与高密度扇出冲突时优先保证 DQS 差分对"
+  },
+  {
+   "id": "C-035",
+   "hs": [
+    "HS-7-058"
+   ],
+   "topic": "memory_ddr",
+   "title": "地址命令组等长与间距",
+   "statement": "地址/命令组内 100mil，组内间距 ≥10mil，与其他组 ≥25mil；参考 1.8V 电源平面或完整地平面。数据 20mil、地址 100mil 差 5 倍的原因是数据双边沿以 DQS 为参考、地址单边沿一拍一次。",
+   "params": {
+    "addr_intra_group_mil": 100,
+    "spacing_intra_mil": 10,
+    "spacing_other_mil": 25,
+    "data_intra_group_mil": 20
+   },
+   "applies_when": "DDR2 地址/命令/控制组布线",
+   "not_applies_when": "QDR II 地址线（线序无要求、不靠地址线配寄存器）",
+   "verify": {
+    "method": "geometry",
+    "level": "B"
+   },
+   "conflicts": "100mil 的地址组线多，实际往往比数据组更难布，不能为压缩而牺牲平面连续性"
+  },
+  {
+   "id": "C-036",
+   "hs": [
+    "HS-7-055"
+   ],
+   "topic": "memory_ddr",
+   "title": "DDR2 单端与差分阻抗",
+   "statement": "单端阻抗 50~60Ω（Micron 器件建议 60±6Ω），同一组内必须一致；差分阻抗 100~120Ω，用于 CK/CK# 与差分 MDQS。",
+   "params": {
+    "se_ohm_min": 50,
+    "se_ohm_max": 60,
+    "micron_ohm_min": 54,
+    "micron_ohm_max": 66,
+    "diff_ohm_min": 100,
+    "diff_ohm_max": 120
+   },
+   "applies_when": "DDR2 全部高速网络（需阻抗控制层）",
+   "not_applies_when": "DDR3/DDR4（SSTL-15/POD12 阻抗要求本技能未覆盖）",
+   "verify": {
+    "method": "drc",
+    "level": "A"
+   },
+   "conflicts": "同组内阻抗不一致时等长做完时序仍偏，必须先统一阻抗再等长"
+  },
+  {
+   "id": "C-037",
+   "hs": [
+    "HS-7-030"
+   ],
+   "topic": "memory_ddr",
+   "title": "DDR2 边沿速率上下限",
+   "statement": "CK/CK#边沿>1V/ns(差分测两端>2V/ns,严格大于);其他0.5~1V/ns;>4V/ns不保证。",
+   "params": {
+    "ck_slew_v_per_ns": 1,
+    "ck_diff_probe_v_per_ns": 2,
+    "data_slew_min_v_per_ns": 0.5,
+    "data_slew_max_v_per_ns": 1,
+    "slew_function_limit_v_per_ns": 4
+   },
+   "applies_when": "DDR2 信号完整性与时序核算",
+   "not_applies_when": "HSTL（QDR II）要求摆幅 20~80% 区间 ≥1V/ns，更严",
+   "verify": {
+    "method": "geometry",
+    "level": "C"
+   },
+   "conflicts": "压 EMI 要缓边沿，缓边沿又触发时序降额，需按实测爬升速率复算"
+  },
+  {
+   "id": "C-038",
+   "hs": [
+    "HS-7-031"
+   ],
+   "topic": "memory_ddr",
+   "title": "边沿慢于 0.5V/ns 的时序降额",
+   "statement": "相对 0.5V/ns，边沿每慢 0.1V/ns：地址/控制 t_IS 增加 50ps（t_IH 不受影响），数据 t_DS 与 t_DH 各增加 50ps；实测 0.3V/ns（慢 0.2）则数据组额外留 2×50=100ps。",
+   "params": {
+    "ref_slew_v_per_ns": 0.5,
+    "step_v_per_ns": 0.1,
+    "derating_ps_per_step": 50,
+    "example_slew_v_per_ns": 0.3,
+    "example_derating_ps": 100
+   },
+   "applies_when": "实测边沿速率 <1V/ns 时的时序复算",
+   "not_applies_when": "边沿已 ≥1V/ns 且按手册 AC 门限测量",
+   "verify": {
+    "method": "manual",
+    "level": "C"
+   },
+   "conflicts": "地址组负载多、降额往往比时钟更狠，缺省不能只算时钟"
+  },
+  {
+   "id": "C-039",
+   "hs": [
+    "HS-7-061"
+   ],
+   "topic": "memory_ddr",
+   "title": "VREF 走线宽度与间距",
+   "statement": "VREF 走线宽 20~25mil，与同层其它电源/信号间距 ≥20mil，分压电阻精度 1%、直接从 VDDQ 分压（共模跟踪）；VREF 电流 <5mA、纹波 <50mV，VTT/VDDQ/VREF 的电源与平面必须紧靠 DIMM 条。",
+   "params": {
+    "vref_trace_mil_min": 20,
+    "vref_trace_mil_max": 25,
+    "spacing_mil": 20,
+    "divider_tol_pct": 1,
+    "vref_current_ma_max": 5,
+    "vref_ripple_mv_max": 50
+   },
+   "applies_when": "DDR/DDR2 的 VREF 参考电压布线",
+   "not_applies_when": "DDR3/DDR4（VREF 由颗粒内部产生，本技能未覆盖）",
+   "verify": {
+    "method": "drc",
+    "level": "B"
+   },
+   "conflicts": "VREF 必须双向吸/灌，用运放跟随器是错的，需专用芯片或 1kΩ/1% 分压"
+  },
+  {
+   "id": "C-040",
+   "hs": [
+    "HS-7-012"
+   ],
+   "topic": "memory_ddr",
+   "title": "SDRAM 上电初始化等待",
+   "statement": "SDRAM 上电时 VDD 与 VDDQ 同时上电，CLK 稳定后至少等 100µs，然后 PRECHARGE 所有 BANK → ≥2 次 AUTO REFRESH → 配模式寄存器 → 正常工作。",
+   "params": {
+    "wait_us": 100,
+    "auto_refresh_min": 2,
+    "vdd_vddq_simultaneous": true
+   },
+   "applies_when": "SDRAM 上电与初始化序列设计",
+   "not_applies_when": "DDR/DDR2 上电序列不同：VREF 完成后再上 VTT、CK 稳定 200µs",
+   "verify": {
+    "method": "manual",
+    "level": "C"
+   },
+   "conflicts": "VDDQ 先到而 VDD 后到会出现非法态锁死，两轨必须同时"
+  },
+  {
+   "id": "A-105",
+   "hs": [],
+   "topic": "antenna_keepout",
+   "title": "2.4GHz 板载天线净空",
+   "statement": "天线本体四周（板内）2mm 内不得有其他铜箔/过孔/焊盘/元件；匹配与选择器件放净空区外；禁止在天线上放焊盘。",
+   "params": {
+    "keepout_mm": 2.0,
+    "feed_belongs_to_antenna": true
+   },
+   "applies_when": "2.4GHz PCB 板载天线",
+   "not_applies_when": "外接天线/芯片天线按各自手册",
+   "verify": {
+    "method": "geometry_script",
+    "level": "C"
+   },
+   "conflicts": "净空与馈线/匹配位置冲突时，匹配与选择器件必须外移，不能压缩净空",
+   "source": "实践（音频接收板 2026-11）"
+  },
+  {
+   "id": "A-106",
+   "hs": [],
+   "topic": "qfn_fanout",
+   "title": "QFN 0.4mm 扇出",
+   "statement": "焊盘只从端头出线；扇出区 2–2.5mm 内把线距 0.4mm 展开到 0.8mm；过孔 0.3/0.6mm、间距≥0.8mm，排在扇出区末端；进焊盘线宽 6mil。",
+   "params": {
+    "pitch_mm": 0.4,
+    "fanout_len_mm": [
+     2.0,
+     2.5
+    ],
+    "via_pitch_mm": 0.8,
+    "via_hole_mm": 0.3,
+    "via_outer_mm": 0.6,
+    "pad_trace_mil": 6
+   },
+   "applies_when": "0.4mm pitch QFN/QFP 级芯片",
+   "not_applies_when": "≥0.5mm pitch 或允许 via-in-pad",
+   "verify": {
+    "method": "geometry_script",
+    "level": "C"
+   },
+   "conflicts": "8mil 线在 0.4mm pitch 出不来（差 0.25mil），必须先 6mil 出扇出区再加宽",
+   "source": "实践（音频接收板 2026-11）"
+  },
+  {
+   "id": "A-107",
+   "hs": [],
+   "topic": "courtyard_audit",
+   "title": "本体/庭院间距审计",
+   "statement": "焊盘 DRC 通过不等于能贴片；同面 courtyard 间隙≥0.25mm；连接器本体/庭院下方禁摆器件。",
+   "params": {
+    "gap_mm": 0.25,
+    "courtyard_mm": {
+     "0402": [
+      2.0,
+      1.2
+     ],
+     "0603": [
+      2.6,
+      1.6
+     ],
+     "SOT-23-6": [
+      3.8,
+      3.8
+     ],
+     "QFN20": [
+      4.2,
+      4.2
+     ],
+     "3225": [
+      4.4,
+      3.7
+     ],
+     "2520": [
+      3.6,
+      3.1
+     ],
+     "tact3x4": [
+      4.6,
+      5.6
+     ],
+     "mic4mm": [
+      5.0,
+      5.0
+     ],
+     "usbc": [
+      10.0,
+      8.0
+     ]
+    }
+   },
+   "applies_when": "所有双面/单面贴装板",
+   "not_applies_when": "手焊大间距板可放宽但不得重叠",
+   "verify": {
+    "method": "geometry_script",
+    "level": "C"
+   },
+   "conflicts": "实际封装 courtyard 更小时可按实际值，但不得小于 0.25mm 间隙",
+   "source": "实践（音频接收板 2026-11）"
+  },
+  {
+   "id": "A-108",
+   "hs": [
+    "HS-8-050"
+   ],
+   "topic": "routing_45deg",
+   "title": "同层 90° 折角禁止（天线除外）",
+   "statement": "除天线本体外，同层中心线不得出现 90° 折角；用 45° 过渡（≤0.2mm 切角）或圆弧。",
+   "params": {
+    "chamfer_mm_max": 0.2
+   },
+   "applies_when": "所有信号走线",
+   "not_applies_when": "天线本体按自身几何；过孔处换层不算折角",
+   "verify": {
+    "method": "geometry_script",
+    "level": "C"
+   },
+   "conflicts": "密集区切角会碰净距时，先改线再切角",
+   "source": "实践（音频接收板 2026-11）+ HS-8-050"
+  },
+  {
+   "id": "A-109",
+   "hs": [],
+   "topic": "th_hole_clearance",
+   "title": "通孔/槽孔全层避让",
+   "statement": "所有钻孔（ROUND/SLOT）在所有层按“孔半径+0.176mm+线宽/2”避让；SLOT 长轴按焊盘长边定向，元件引脚 API 的 SLOT 值 <10 时按 0.01inch ×10。",
+   "params": {
+    "hole_clearance_mm": 0.176,
+    "slot_unit_heuristic": "<10 => ×10"
+   },
+   "applies_when": "含通孔焊盘/槽孔（Type-C 固定脚、焊线盘）的板",
+   "not_applies_when": "纯 SMD 板",
+   "verify": {
+    "method": "geometry_script",
+    "level": "C"
+   },
+   "conflicts": "无",
+   "source": "实践（音频接收板 2026-11）"
+  },
+  {
+   "id": "A-110",
+   "hs": [],
+   "topic": "via_grid",
+   "title": "换层过孔格点化",
+   "statement": "自动布线换层点限定在合法格点：间距≥0.762mm，剔除距焊盘/孔/板边不足的点；禁止 via-in-pad。",
+   "params": {
+    "via_pitch_mm": 0.762,
+    "via_hole_mm": 0.3,
+    "via_outer_mm": 0.6
+   },
+   "applies_when": "自动布线/脚本布线",
+   "not_applies_when": "手工布线可放宽但仍需满足净距",
+   "verify": {
+    "method": "geometry_script",
+    "level": "C"
+   },
+   "conflicts": "EDA 板级规则默认过孔最小外径 0.5mm；嘉立创 0.3 孔/0.4~0.45 外径免费但 EDA 规则可能不认，按 0.6 外径最稳",
+   "source": "实践（音频接收板 2026-11）"
+  },
+  {
+   "id": "A-111",
+   "hs": [
+    "HS-8-014"
+   ],
+   "topic": "fine_pitch_clearance",
+   "title": "细间距净距基线",
+   "statement": "线-线≥0.102mm；线-焊盘/线-过孔≥0.152mm；孔-铜≥0.176mm；板边-铜≥0.3mm。",
+   "params": {
+    "track_track_mm": 0.102,
+    "track_pad_mm": 0.152,
+    "hole_copper_mm": 0.176,
+    "board_edge_mm": 0.3
+   },
+   "applies_when": "嘉立创 4 层常规工艺",
+   "not_applies_when": "高压/射频按各自规则",
+   "verify": {
+    "method": "eda_drc",
+    "level": "A"
+   },
+   "conflicts": "0.45mm 过孔可省空间，但 EDA 规则最小外径 0.5mm 改不动 → 用 0.6mm",
+   "source": "实践（音频接收板 2026-11）+ HS-8-014"
+  },
+  {
+   "id": "A-112",
+   "hs": [],
+   "topic": "net_coverage",
+   "title": "布通判定的网表覆盖门禁",
+   "statement": "完成判据必须是 nets(板) − nets(已布铜∪已铺铜) = ∅；差集逐项写明豁免。禁止用布线器自报 failed=[] 或硬编码 ORDER 跑完代替。",
+   "params": {
+    "gate": "set difference == empty"
+   },
+   "applies_when": "任何自动/半自动布线收尾",
+   "not_applies_when": "人工全手工布线也建议跑一遍",
+   "verify": {
+    "method": "offline_script",
+    "level": "C"
+   },
+   "conflicts": "无",
+   "source": "实践（音频接收板 2026-11-17）"
+  },
+  {
+   "id": "A-113",
+   "hs": [],
+   "topic": "pad_connectivity",
+   "title": "逐焊盘并查集连通审计",
+   "statement": "每个 pad 必须与同网铜（线/孔/铺铜）相交，且同网所有 pad 处于同一连通分量；孤立焊盘要按 料号+脚号+坐标 点名。",
+   "params": {
+    "touch_tol_mm": 0.01
+   },
+   "applies_when": "每次应用布线计划后、出图前",
+   "not_applies_when": "无",
+   "verify": {
+    "method": "offline_script",
+    "level": "B"
+   },
+   "conflicts": "EDA 的 Connection 总数无法定位对象，必须自己点名",
+   "source": "实践（音频接收板 2026-11-17）"
+  },
+  {
+   "id": "A-114",
+   "hs": [],
+   "topic": "th_pad_annulus",
+   "title": "通孔焊盘环铜与槽孔全层避让",
+   "statement": "TH 焊盘的铜环（不是钻孔）按外形+0.152mm 在所有层避让；SLOT 按跑道形全层避让、净距 0.3mm；槽长轴跟焊盘长边。",
+   "params": {
+    "annulus_mm": 0.152,
+    "slot_mm": 0.3
+   },
+   "applies_when": "含通孔焊盘/槽孔（Type-C 固定脚、焊线盘）",
+   "not_applies_when": "纯 SMD 板",
+   "verify": {
+    "method": "geometry_script",
+    "level": "C"
+   },
+   "conflicts": "只避钻孔会得到 0~0.14mm 的 TH Pad→Track 违规",
+   "source": "实践（音频接收板 2026-11-17）"
+  },
+  {
+   "id": "A-115",
+   "hs": [],
+   "topic": "rf_matching_zone",
+   "title": "天线匹配区按 RF 区处理",
+   "statement": "匹配/选择器件（C22、0Ω R19、外接孔）所在区域与辐射体同权：区内只允许 ANT 网络；其他网络绕开。保护 IC/去耦与匹配区冲突时先给挪件方案。",
+   "params": {
+    "zone": "radiator ∪ matching"
+   },
+   "applies_when": "板载天线且匹配区在板内",
+   "not_applies_when": "天线在板外/模块化",
+   "verify": {
+    "method": "geometry_script",
+    "level": "C"
+   },
+   "conflicts": "匹配区禁布会压缩布通率，优先挪保护 IC（本次 3.2mm 即解）",
+   "source": "实践（音频接收板 2026-11-17）"
+  },
+  {
+   "id": "A-116",
+   "hs": [],
+   "topic": "segment_quality",
+   "title": "走线分段质量",
+   "statement": "出线后合并共线、以 H/V/45 为主；<10mil 短段占比 ≤15%，悬空端点 0。",
+   "params": {
+    "short_mil": 10,
+    "short_ratio": 0.15,
+    "dangling": 0
+   },
+   "applies_when": "网格类布线器输出、人工整理验收",
+   "not_applies_when": "RF 天线本体、圆弧刻意造型",
+   "verify": {
+    "method": "offline_script",
+    "level": "C"
+   },
+   "conflicts": "合并会轻微改变长度（本次 +2.9%），可接受",
+   "source": "实践（音频接收板 2026-11-17）"
+  },
+  {
+   "id": "A-117",
+   "hs": [],
+   "topic": "pour_fill_units",
+   "title": "POURED.pourFill 坐标单位",
+   "statement": "离线解析 .epcb2 时，POURED.pourFill 的坐标单位是 0.01 inch（10 mil），LINE/VIA 是 mil；混用会把整板铺铜读成小块。",
+   "params": {
+    "pour_unit_mil": 10
+   },
+   "applies_when": "离线审计 .epcb2 铺铜/覆盖率",
+   "not_applies_when": "通过 API 读对象",
+   "verify": {
+    "method": "offline_script",
+    "level": "C"
+   },
+   "conflicts": "无",
+   "source": "实践（音频接收板 2026-11-17）"
+  },
+  {
+   "id": "A-118",
+   "hs": [],
+   "topic": "global_world_model",
+   "title": "全局物理模型与区域允许网络",
+   "statement": "每个修订维护一份 world 模型（板框/区域+允许网络/器件庭院/焊盘环+槽/走线/过孔/禁布区）；每批布线前后打印 ASCII 全局图；区域违例必须为 0，且器件/焊盘变更后必须重导。",
+   "params": {
+    "cell_mm": [
+     0.5,
+     0.6
+    ],
+    "zones_allow_list": true,
+    "freshness": "hash vs board mtime"
+   },
+   "applies_when": "所有布局布线阶段",
+   "not_applies_when": "无",
+   "verify": {
+    "method": "offline_script",
+    "level": "C"
+   },
+   "conflicts": "区域是设计决策，矩形近似不够（L 形馈线用多矩形）；DRC 不检查区域",
+   "source": "实践（音频接收板 2026-11-18）+ 用户要求"
+  }
+ ]
+}
